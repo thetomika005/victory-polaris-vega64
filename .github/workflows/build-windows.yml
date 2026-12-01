@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -43,6 +43,19 @@ jobs:
       - name: Build diagnostic executable
         shell: pwsh
         run: cargo build --profile diag -p victory --features diagnostics,victory-gpu/diagnostics --locked
+
+      - name: Package release build
+        shell: pwsh
+        run: |
+          Compress-Archive -Path target/release/victory.exe,target/release/D3D12 -DestinationPath victory-vega64-agility.zip -Force
+
+      - name: Publish downloadable prerelease
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "vega64-agility-${{ github.run_number }}"
+          gh release create $tag victory-vega64-agility.zip --title "Vega 64 build (${{ github.run_number }})" --notes "Windows x64 build with app-local DirectX Agility SDK 1.620.2. Extract the ZIP and run victory.exe gpu-info first." --prerelease
 
       - name: Upload Windows executables
         uses: actions/upload-artifact@v4
