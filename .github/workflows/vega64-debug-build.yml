@@ -1,0 +1,20 @@
+name: Vega64 debug build
+on:
+  push:
+    branches:
+      - vega64-render-budget-128
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --locked -p victory
+      - uses: actions/upload-artifact@v4
+        with:
+          name: victory-vega64-render-budget-128
+          path: target/release/victory.exe
+          if-no-files-found: error
