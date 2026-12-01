@@ -1,4 +1,4 @@
-name: Vega64 debug build
+name: Vega64 diagnostic build
 on:
   push:
     branches:
@@ -12,9 +12,9 @@ jobs:
       - uses: actions/checkout@v5
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
-      - run: cargo build --release --locked -p victory
+      - run: cargo build --profile diag --features diagnostics --locked -p victory
       - uses: actions/upload-artifact@v4
         with:
-          name: victory-vega64-render-budget-128
-          path: target/release/victory.exe
+          name: victory-vega64-diagnostics-budget-128
+          path: target/diag/victory.exe
           if-no-files-found: error
