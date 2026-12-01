@@ -22,6 +22,20 @@ jobs:
           rustc --version
           cargo --version
 
+      - name: Bundle DirectX Agility SDK runtime
+        shell: pwsh
+        run: |
+          $package = Join-Path $env:RUNNER_TEMP 'agility.nupkg'
+          Invoke-WebRequest 'https://api.nuget.org/v3-flatcontainer/microsoft.direct3d.d3d12/1.620.2/microsoft.direct3d.d3d12.1.620.2.nupkg' -OutFile $package
+          $sdk = Join-Path $env:RUNNER_TEMP 'agility'
+          Expand-Archive $package $sdk -Force
+          $core = Get-ChildItem $sdk -Recurse -Filter D3D12Core.dll | Select-Object -First 1
+          if (-not $core) { throw 'D3D12Core.dll was not found in the Agility SDK package' }
+          New-Item target/release/D3D12 -ItemType Directory -Force | Out-Null
+          New-Item target/diag/D3D12 -ItemType Directory -Force | Out-Null
+          Copy-Item $core.FullName target/release/D3D12/D3D12Core.dll
+          Copy-Item $core.FullName target/diag/D3D12/D3D12Core.dll
+
       - name: Build release executable
         shell: pwsh
         run: cargo build --release -p victory --features victory-gpu/diagnostics --locked
@@ -38,3 +52,5 @@ jobs:
           path: |
             target/release/victory.exe
             target/diag/victory.exe
+            target/release/D3D12/D3D12Core.dll
+            target/diag/D3D12/D3D12Core.dll
