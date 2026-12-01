@@ -16,6 +16,16 @@ use std::path::PathBuf;
 use anyhow::Result;
 use clap::{Parser, Subcommand, ValueEnum};
 
+// Load the pinned app-local Agility SDK runtime before creating the D3D12
+// device. The Windows build packages matching D3D12Core.dll under D3D12/.
+#[cfg(target_os = "windows")]
+#[unsafe(no_mangle)]
+pub static D3D12SDKVersion: u32 = 620;
+
+#[cfg(target_os = "windows")]
+#[unsafe(no_mangle)]
+pub static D3D12SDKPath: &[u8; 9] = b".\\D3D12\\\0";
+
 #[derive(Parser)]
 #[command(
     name = "victory",
