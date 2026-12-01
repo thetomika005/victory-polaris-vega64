@@ -191,7 +191,7 @@ pub(crate) fn drawn() -> u64 {
 /// the scene-load transition then exhausted commit (`0x8007000E` even for a
 /// 256-byte `shared_buffer`). A bound keeps far more geometry than the old
 /// dropped-draw baseline while the per-draw host work stays finite.
-const DEFAULT_MESH_DRAW_BUDGET: u64 = 512;
+const DEFAULT_MESH_DRAW_BUDGET: u64 = 1024;
 
 /// Parses the budget; a bad value falls back with a warning. Kept separate
 /// from [`mesh_draw_budget`] so it can be tested without touching the env.
@@ -374,10 +374,10 @@ struct SinkPool {
 unsafe impl Send for SinkPool {}
 
 /// At most this many sinks per frame. With 1 MiB SRV/UAV sinks this is also
-/// the 64 MiB default arena byte cap; the byte cap still applies to larger
+/// the 128 MiB default arena byte cap; the byte cap still applies to larger
 /// values.
-const MAX_SINKS: usize = 64;
-const DEFAULT_SINK_MB: u64 = 64;
+const MAX_SINKS: usize = 128;
+const DEFAULT_SINK_MB: u64 = 128;
 /// Bytes per arena slot: the reach a root SRV/UAV needs (`sink_bytes`).
 const SINK_SLOT: u64 = 1 << 20;
 
@@ -4223,7 +4223,7 @@ void main(uint3 id : SV_DispatchThreadID) {
     /// The indirect mesh budget is per frame, and `0` leaves it unlimited.
     #[test]
     fn mesh_draw_budget_is_per_frame() {
-        assert_eq!(parse_mesh_draw_budget(None), 512);
+        assert_eq!(parse_mesh_draw_budget(None), 1024);
         assert_eq!(parse_mesh_draw_budget(Some(" 0 ")), 0);
         assert_eq!(parse_mesh_draw_budget(Some("17")), 17);
         assert_eq!(parse_mesh_draw_budget(Some("not a number")), 512);
@@ -4246,7 +4246,7 @@ void main(uint3 id : SV_DispatchThreadID) {
     /// Root-view sinks are capped and can be turned off entirely.
     #[test]
     fn root_view_sink_cap_and_sizes() {
-        assert_eq!(parse_sink_mb(None), 64);
+        assert_eq!(parse_sink_mb(None), 128);
         assert_eq!(parse_sink_mb(Some(" 0 ")), 0);
         assert_eq!(parse_sink_mb(Some("128")), 128);
         assert_eq!(parse_sink_mb(Some("not a number")), 64);
