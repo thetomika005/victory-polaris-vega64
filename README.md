@@ -292,6 +292,7 @@ world needed even with no override. WARP is diagnostic only (see above).
 ## Commands
 
 ```
+victory gpu-info
 victory inspect <exe|dll> [--imports] [--exports]
 victory census [paths...] [--missing] [--strict]
 victory lib-exports <import.lib> [--list]
@@ -302,6 +303,22 @@ victory run <exe> [--execute] [--unimplemented trap|zero] [--strict]
             [--console series-x|series-s] [-- <title arguments>]
 victory config
 ```
+
+On an RX Vega 64, run `victory gpu-info` first. The runtime needs D3D12 feature
+level 12_0 and shader model 6.6; when the driver reports no hardware mesh
+shaders, the title's mesh shaders run through the compute + vertex fallback.
+The command prints the selected adapter, shader model, mesh path and minimum
+wave size so driver or adapter-selection problems are visible before launching
+a title. The default 64-lane Vega wave size is handled by the translator.
+
+For this 8 GB GPU, start with the Series S console profile:
+
+```powershell
+victory run <your-title.exe> --console series-s --execute
+```
+
+The executable and game assets must be files you supply; this repository does
+not include them.
 
 Logging: `VICTORY_LOG=victory_loader=trace,info` (release logs info and above).
 

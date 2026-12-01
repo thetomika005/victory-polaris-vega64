@@ -1,6 +1,8 @@
 name: Build VIctory Polaris (Windows)
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:

@@ -15,6 +15,17 @@ use crate::dxbc::{Container, FourCC};
 
 pub struct Host {
     pub device: ID3D12Device,
+    adapter: String,
+    shader_model: u32,
+}
+
+/// The D3D12 capabilities this runtime uses to select the mesh path.
+#[derive(Debug)]
+pub struct HostInfo {
+    pub adapter: String,
+    pub shader_model: u32,
+    pub mesh_shaders: bool,
+    pub wave_lane_count_min: Option<u32>,
 }
 
 /// What the stage declares that a pipeline must match.
@@ -107,6 +118,10 @@ impl Host {
             } else {
                 hardware_adapter(&factory).map_err(err)?
             };
+            let adapter_desc = adapter.GetDesc1().map_err(err)?;
+            let adapter_name = String::from_utf16_lossy(&adapter_desc.Description)
+                .trim_end_matches('\0')
+                .to_owned();
             D3D12CreateDevice(&adapter, D3D_FEATURE_LEVEL_12_0, &mut device).map_err(err)?;
             let device = device.ok_or("no device")?;
             let mut sm = D3D12_FEATURE_DATA_SHADER_MODEL {
@@ -121,11 +136,37 @@ impl Host {
                 .map_err(err)?;
             if sm.HighestShaderModel.0 < D3D_SHADER_MODEL_6_6.0 {
                 return Err(format!(
-                    "the device supports SM {:#x} only",
+                    "adapter {adapter_name} supports SM {:#x} only; this runtime requires SM 6.6",
                     sm.HighestShaderModel.0
                 ));
             }
-            Ok(Host { device })
+            Ok(Host {
+                device,
+                adapter: adapter_name,
+                shader_model: sm.HighestShaderModel.0,
+            })
+        }
+    }
+
+    /// Adapter and feature data needed to decide whether this host can run
+    /// the translated title shaders, including mesh emulation.
+    pub fn info(&self) -> HostInfo {
+        let mut waves = D3D12_FEATURE_DATA_D3D12_OPTIONS1::default();
+        // SAFETY: the feature query writes the structure of the given size.
+        let wave_lane_count_min = unsafe {
+            self.device.CheckFeatureSupport(
+                D3D12_FEATURE_D3D12_OPTIONS1,
+                (&raw mut waves).cast(),
+                size_of_val(&waves) as u32,
+            )
+        }
+        .is_ok()
+        .then_some(waves.WaveLaneCountMin);
+        HostInfo {
+            adapter: self.adapter.clone(),
+            shader_model: self.shader_model,
+            mesh_shaders: self.mesh_shaders(),
+            wave_lane_count_min,
         }
     }
 

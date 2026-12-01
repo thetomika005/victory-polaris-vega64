@@ -11125,20 +11125,23 @@ impl<'a> Lower<'a> {
                 // has no incoming DXIL value and the program is refused even
                 // though the input is perfectly expressible. `load_any_input`
                 // emits into the entry block, so it dominates every use.
-                if value.is_none() && read && !bit && join_fix_enabled() {
-                    if let Some(loaded) = self.lazy_barycentric(arg) {
-                        value = Some(match loaded {
-                            Ok(()) => self.vals[&arg],
-                            Err(why) => Val::Missing(why),
-                        });
-                        static REPORTED: std::sync::Once = std::sync::Once::new();
-                        REPORTED.call_once(|| {
-                            eprintln!(
-                                "victory-shader: VICTORY_JOIN_FIX: loaded a barycentric input on a live phi edge at {:#x}",
-                                p.blocks[b].offset
-                            );
-                        });
-                    }
+                if value.is_none()
+                    && read
+                    && !bit
+                    && join_fix_enabled()
+                    && let Some(loaded) = self.lazy_barycentric(arg)
+                {
+                    value = Some(match loaded {
+                        Ok(()) => self.vals[&arg],
+                        Err(why) => Val::Missing(why),
+                    });
+                    static REPORTED: std::sync::Once = std::sync::Once::new();
+                    REPORTED.call_once(|| {
+                        eprintln!(
+                            "victory-shader: VICTORY_JOIN_FIX: loaded a barycentric input on a live phi edge at {:#x}",
+                            p.blocks[b].offset
+                        );
+                    });
                 }
                 let x = match (value, bit) {
                     (Some(Val::I32(x)), false) | (Some(Val::Bit(x)), true) => x,
@@ -11205,7 +11208,7 @@ impl<'a> Lower<'a> {
                 let x = match (args, st.masks.get(&arg), self.vals.get(&arg)) {
                     // A data word on an edge of a uniform join holds the
                     // mask's number there; keep this ahead of mask lookups.
-                    (_, None, Some(&Val::I32(word))) if number && st.highs.get(&arg).is_none() => {
+                    (_, None, Some(&Val::I32(word))) if number && !st.highs.contains_key(&arg) => {
                         self.lane_bit(qb, word, None)
                     }
                     // Recorded joins keep the structure pass's resolved mask.
@@ -12149,7 +12152,7 @@ mod tests {
             .iter()
             .flat_map(|b| &b.insts)
             .filter_map(|i| i.writes.last().map(|&(_, v)| v))
-            .last()
+            .next_back()
             .expect("a written value")
     }
 

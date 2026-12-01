@@ -4,6 +4,7 @@
 //! the user's cache directory (outside the repository).
 
 mod census;
+mod gpu;
 mod inspect;
 mod prebuild;
 mod run;
@@ -28,6 +29,8 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Report the host D3D12 features used for mesh and wave compatibility.
+    GpuInfo,
     /// Summarise one PE image: headers, sections, imports, TLS, build id.
     Inspect {
         file: PathBuf,
@@ -145,6 +148,7 @@ fn main() -> Result<()> {
     }
     let cli = Cli::parse();
     match cli.command {
+        Command::GpuInfo => gpu::run(),
         Command::Inspect {
             file,
             imports,

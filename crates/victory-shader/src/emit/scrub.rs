@@ -43,7 +43,7 @@ pub(crate) fn scrub_keep_int() -> bool {
 }
 
 /// The instruction defining `v`, if any.
-pub(crate) fn value_def<'a>(p: &'a Program, v: Value) -> Option<&'a Inst> {
+pub(crate) fn value_def(p: &Program, v: Value) -> Option<&Inst> {
     p.blocks
         .iter()
         .find_map(|b| b.insts.iter().find(|i| i.writes.iter().any(|&(_, w)| w == v)))
@@ -120,32 +120,31 @@ pub(crate) fn integer_built(p: &Program, v: Value, depth: u8) -> bool {
     let Fields::Valu(vf) = &inst.fields else {
         // An LDS word a read-modify-write has touched holds a bitmask, not a
         // float: the tile-mask stores build it with `ds_or_b32` and friends.
-        if name.starts_with("ds_load") {
-            if let Fields::Ds {
+        if name.starts_with("ds_load")
+            && let Fields::Ds {
                 addr: Some(Operand::Vector { reg, .. }),
                 ..
             } = &inst.fields
-                && let Some(slot) = inst.read(crate::ir::Reg::V(*reg))
-            {
-                return p.blocks.iter().flat_map(|b| &b.insts).any(|other| {
-                    matches!(
-                        other.name(),
-                        "ds_or_b32"
-                            | "ds_and_b32"
-                            | "ds_xor_b32"
-                            | "ds_add_u32"
-                            | "ds_sub_u32"
-                            | "ds_inc_u32"
-                            | "ds_dec_u32"
-                    ) && match &other.fields {
-                        Fields::Ds {
-                            addr: Some(Operand::Vector { reg: r, .. }),
-                            ..
-                        } => other.read(crate::ir::Reg::V(*r)) == Some(slot),
-                        _ => false,
-                    }
-                });
-            }
+            && let Some(slot) = inst.read(crate::ir::Reg::V(*reg))
+        {
+            return p.blocks.iter().flat_map(|b| &b.insts).any(|other| {
+                matches!(
+                    other.name(),
+                    "ds_or_b32"
+                        | "ds_and_b32"
+                        | "ds_xor_b32"
+                        | "ds_add_u32"
+                        | "ds_sub_u32"
+                        | "ds_inc_u32"
+                        | "ds_dec_u32"
+                ) && match &other.fields {
+                    Fields::Ds {
+                        addr: Some(Operand::Vector { reg: r, .. }),
+                        ..
+                    } => other.read(crate::ir::Reg::V(*r)) == Some(slot),
+                    _ => false,
+                }
+            });
         }
         return false;
     };
