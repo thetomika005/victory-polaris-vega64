@@ -2,7 +2,7 @@ name: Build VIctory Polaris (Windows)
 
 on:
   push:
-    branches: [main]
+    branches: [main, vega64-render-budget-128]
   workflow_dispatch:
 
 permissions:
