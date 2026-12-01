@@ -23,7 +23,7 @@ pub struct Host {
 #[derive(Debug)]
 pub struct HostInfo {
     pub adapter: String,
-    pub shader_model: u32,
+    pub shader_model: i32,
     pub mesh_shaders: bool,
     pub wave_lane_count_min: Option<u32>,
 }
