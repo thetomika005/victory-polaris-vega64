@@ -27,5 +27,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: victory-vega64-diagnostics-budget-128
-          path: target/diag/
+          path: |
+            target/diag/victory.exe
+            target/diag/D3D12/D3D12Core.dll
           if-no-files-found: error
