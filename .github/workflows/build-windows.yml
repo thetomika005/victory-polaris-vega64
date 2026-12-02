@@ -2,7 +2,7 @@ name: Build VIctory Polaris (Windows)
 
 on:
   push:
-    branches: [main]
+    branches: [main, vega64-copy-format-guard]
   workflow_dispatch:
 
 permissions:
@@ -74,6 +74,7 @@ jobs:
           Compress-Archive -Path target/release/victory.exe,target/release/D3D12 -DestinationPath victory-vega64-agility.zip -Force
 
       - name: Publish downloadable prerelease
+        if: github.ref == 'refs/heads/main'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
