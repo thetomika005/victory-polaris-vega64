@@ -554,6 +554,19 @@ extern "system" fn copy_texture_region(
             ONCE.call_once(|| tracing::warn!("texture to buffer copies not implemented"));
             return;
         };
+        // Like CopyResource below, a texture-region copy between title
+        // resources that alias one host allocation cannot be recorded with
+        // separate COPY_SOURCE and COPY_DEST states. D3D12 rejects the list
+        // when it is closed. Skip this unsupported self-copy before either
+        // resource is transitioned.
+        if src.kind != FOOTPRINT
+            && crate::resource::host_resource(src.resource)
+                .is_some_and(|from| from.as_raw() == to.as_raw())
+        {
+            #[cfg(feature = "diagnostics")]
+            list.note_op(|| format!("texture-region self-copy skipped: dst={:?} src={:?}", dst.resource, src.resource));
+            return;
+        }
         // Title subresource indices name the title's mip chain; with a cap,
         // the host's chain starts `mip_drop` levels later.
         let to_drop = crate::resource::host_copy(dst.resource).map_or(0, |c| c.mip_drop);
