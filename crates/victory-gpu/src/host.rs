@@ -2285,10 +2285,18 @@ impl HostList {
             #[cfg(feature = "diagnostics")]
             let last = {
                 let notes = self.notes.lock().unwrap_or_else(|e| e.into_inner());
-                notes
-                    .last()
-                    .map(|(op, _)| format!("; last op: {op}"))
-                    .unwrap_or_default()
+                let recent = notes
+                    .iter()
+                    .rev()
+                    .take(24)
+                    .rev()
+                    .map(|(op, _)| op.as_str())
+                    .collect::<Vec<_>>();
+                if recent.is_empty() {
+                    String::new()
+                } else {
+                    format!("; recent ops: {}", recent.join(" | "))
+                }
             };
             #[cfg(not(feature = "diagnostics"))]
             let last = String::new();
