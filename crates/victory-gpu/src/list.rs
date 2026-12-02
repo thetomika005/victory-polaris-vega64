@@ -631,11 +631,18 @@ extern "system" fn copy_texture_region(
         let host_box = (!source_box.is_null()).then(|| source_box.cast::<D3D12_BOX>());
         #[cfg(feature = "diagnostics")]
         {
+            let source_host = (src.kind != FOOTPRINT)
+                .then(|| crate::resource::host_resource(src.resource))
+                .flatten();
+            let source_desc = source_host.as_ref().map(|source| unsafe { source.GetDesc() });
             let text = || {
-                // SAFETY: a live texture; the box is the title's or null.
+                // SAFETY: live textures; the box is the title's or null.
                 let (d, b) = unsafe { (to.GetDesc(), host_box.map(|b| *b)) };
+                let source_shape = source_desc.map(|d| {
+                    (d.Width, d.Height, d.DepthOrArraySize, d.MipLevels, d.Format.0, d.SampleDesc.Count)
+                });
                 format!(
-                    "copy to {:?} {}x{} f{} sub/kind {} at {x},{y},{z} from {:?} kind {} footprint {:?} box {b:?}",
+                    "copy to {:?} {}x{} f{} sub/kind {} at {x},{y},{z} from {:?} kind {} footprint {:?} source_host={:?} source_shape={source_shape:?} box {b:?}",
                     dst.resource,
                     d.Width,
                     d.Height,
@@ -643,7 +650,8 @@ extern "system" fn copy_texture_region(
                     dst.kind,
                     src.resource,
                     src.kind,
-                    (src.kind == FOOTPRINT).then_some(src.footprint)
+                    (src.kind == FOOTPRINT).then_some(src.footprint),
+                    source_host.as_ref().map(|source| source.as_raw())
                 )
             };
             match read {
