@@ -17,20 +17,30 @@ This fork is experimental. It is not a ready-to-play release, and the current Ve
 
 The values above come from the Vega 64 test machine and its GPU probe. System RAM does not increase the card’s 8 GB of video memory.
 
-## Current status
+## Current status (tested 2026-12-02)
 
-**The game can start, accept input, and reach gameplay according to the user. The gameplay image is still black.** A visible, correctly rendered world has not been verified on this Vega 64.
+**The black gameplay screen is still unresolved.** The downloaded diagnostic build
+detects the Radeon RX Vega and reaches the loading path. One run's observer
+reported `Gameplay`, but the inspected captures still show loading artwork or
+a completely black frame; a visible 3D world has not been confirmed.
 
-The previous diagnostic run reached the loading sequence, then D3D12 rejected a command list with `E_FAIL`. The current build adds guards for incompatible texture-copy formats and aliased self-copies. Its GitHub Actions build passed, and the diagnostic package now includes the matching D3D12 debug layer. The new build still needs an on-machine game run.
+The run ended at frame 2018 with a D3D12 command-list `Close` failure
+(`0x80004005`). A follow-up run captured a fully black frame at frame 1800.
+That follow-up also exposed misconfigured diagnostic limits: the requested
+8,192 root-view windows exceeded the code's 768-window maximum and fell back to
+256; the mesh-draw budget skipped emulated draws, and the sink pool ran out.
+The process was stopped after committed memory approached 33 GB. These results
+do not establish that the new texture-copy guards fixed the rendering issue.
 
 | Area | Status |
 |---|---|
-| GPU detection | RX Vega adapter and reported D3D12 capabilities detected |
-| Startup and controls | User-reported working |
-| Gameplay | User-reported reachable |
-| Gameplay rendering | Black screen; unresolved |
-| Stability | Still under investigation |
-| Performance | Not measured reliably on the current build |
+| GPU detection | RX Vega adapter; FL 12_0, SM 6.6 and wave64 reported |
+| Startup and loading art | Reached; 2D loading captures render in full color |
+| Gameplay stage | Observer reported it in one run |
+| Visible 3D gameplay | **Not verified; tested frame is black** |
+| Stability | Command-list failure observed at frame 2018 |
+| Memory | Follow-up test approached 33 GB commit; stopped before further pressure |
+| D3D12 debug layer | Failed to initialize on this host (`0x887A002D`) |
 
 ## Download a build
 
@@ -71,7 +81,7 @@ Include the following when sharing a run:
 - Whether controls and game audio continue while the screen is black.
 - The reported adapter, shader model, minimum wave size, Windows version, and RAM.
 
-A colorful loading image does not prove that the 3D world rendered. Confirm gameplay visually in the live window and check that world frames contain substantial draw activity before calling the issue fixed.
+A colorful loading image does not prove that the 3D world rendered. Confirm gameplay visually in the live window and check that world frames contain substantial draw activity before calling the issue fixed. The 2026-12-02 Vega64 captures and logs are in the local test output, not bundled with the release.
 
 ## Build from source
 
@@ -82,8 +92,8 @@ cargo build --release -p victory --features victory-gpu/diagnostics --locked
 cargo build --profile diag -p victory --features diagnostics,victory-gpu/diagnostics --locked
 ```
 
-The GitHub Actions workflow packages the app-local DirectX Agility SDK runtime with the Windows executables.
+The GitHub Actions workflow packages the app-local DirectX Agility SDK runtime with the Windows executables. The diagnostic layer did not initialize on the test host, so this run did not get GPU-based D3D12 validation.
 
-## License
+## Related reference\n\n[3amriiato/AMRIATO](https://github.com/3amriiato/AMRIATO) is a separate compatibility test fork with GTX 1070 reports; its mesh-shader-oriented Windows test package is not a Vega64 fix.\n\n## License
 
 GPL-3.0-or-later. See [LICENSE](LICENSE).
