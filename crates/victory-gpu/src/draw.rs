@@ -180,6 +180,25 @@ static ROOT_VIEW_SLOTS: AtomicU64 = AtomicU64::new(0);
 /// Draws recorded on the host GPU since the last frame line.
 static DRAWN: AtomicU64 = AtomicU64::new(0);
 
+/// Maximum direct compute groups recorded per dispatch (16M invocations at
+/// the conservative 64-thread group size used by the indirect guard).
+const MAX_DIRECT_DISPATCH_GROUPS: u64 = 1 << 18;
+
+/// Keeps direct title dispatches within host-safe dimensions and work limits.
+fn bounded_dispatch(x: u32, y: u32, z: u32) -> (u32, u32, u32) {
+    const MAX_DIMENSION: u32 = 65_535;
+    let mut x = x.min(MAX_DIMENSION);
+    let mut y = y.min(MAX_DIMENSION);
+    let mut z = z.min(MAX_DIMENSION);
+    if x == 0 || y == 0 || z == 0 {
+        return (x, y, z);
+    }
+    x = x.min(MAX_DIRECT_DISPATCH_GROUPS as u32);
+    y = y.min((MAX_DIRECT_DISPATCH_GROUPS / u64::from(x)) as u32);
+    z = z.min((MAX_DIRECT_DISPATCH_GROUPS / (u64::from(x) * u64::from(y))) as u32);
+    (x, y, z)
+}
+
 /// Draws run on the host so far.
 pub(crate) fn drawn() -> u64 {
     DRAWN.load(Ordering::Relaxed)
@@ -1689,6 +1708,17 @@ impl State {
 
     /// Runs a dispatch on the host.
     pub(crate) fn dispatch(&mut self, list: &HostList, x: u32, y: u32, z: u32) {
+        let requested = (x, y, z);
+        let (x, y, z) = bounded_dispatch(x, y, z);
+        if (x, y, z) != requested {
+            static CLAMPED: std::sync::Once = std::sync::Once::new();
+            CLAMPED.call_once(|| tracing::warn!(
+                requested = ?requested,
+                bounded = ?(x, y, z),
+                max_groups = MAX_DIRECT_DISPATCH_GROUPS,
+                "oversized direct compute dispatch bounded for host GPU"
+            ));
+        }
         #[cfg(feature = "diagnostics")]
         if crate::pipeline::is_skipped(self.pipeline as This) {
             DROPPED.fetch_add(1, Ordering::Relaxed);
