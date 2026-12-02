@@ -3310,10 +3310,11 @@ pub(crate) fn stencil_ref(list: &HostList, reference: u32) {
     unsafe { list.list.OMSetStencilRef(reference) };
 }
 
-/// (rx580) Upstream ScreenProbes ray/trace/temporal/filter passes skipped only
-/// when `VICTORY_GI_STANDIN_SKIP=1`. Counter-clear passes stay active so
-/// indirect-arg buffers remain initialized.
-const GI_SKIP_UPSTREAM_SHADERS: [&str; 10] = [
+/// (rx580) Upstream ScreenProbes ray/trace/filter passes skipped only when
+/// `VICTORY_GI_STANDIN_SKIP=1`. Keep `TemporalResolve` active: the ambient
+/// light stand-in reads its output and replaces it after the dispatch. Also
+/// keep counter-clear passes active so indirect-argument buffers stay valid.
+const GI_SKIP_UPSTREAM_SHADERS: [&str; 9] = [
     "39f0e9aeb156a61c", // CS_ScreenProbes_ActivateRays
     "cb6adcc6da2613ff", // CS_ScreenProbes_EvaluateRayRequests_RayBinning
     "66d8f8f6a74feddb", // CS_ScreenProbes_GenerateRayBins
@@ -3321,7 +3322,6 @@ const GI_SKIP_UPSTREAM_SHADERS: [&str; 10] = [
     "ffdb43445541c981", // CS_ScreenProbes_GenerateShaderBins
     "b48d48f8304e5bd3", // CS_ScreenProbe_RayMiss
     "6bb493a39685ddcc", // CS_ScreenProbes_Inject
-    "34fb51b8a0312e82", // CS_ScreenProbes_TemporalResolve_ReflectiveCaustics
     "8cb27ccf2d50c606", // CS_ScreenProbes_RadianceSpatialFilter
     "17e736204a05a105", // CS_ScreenProbes_PrefilterRadianceMips
 ];
@@ -3360,6 +3360,29 @@ mod tests {
     use windows::Win32::Graphics::Direct3D::Fxc::D3DCompile;
     use windows::Win32::Graphics::Direct3D::ID3DBlob;
     use windows::core::s;
+
+    /// RX 580 measurements found that ambient-light replacement depends on
+    /// the title's TemporalResolve output. GI skip mode must leave it running.
+    #[test]
+    fn gi_skip_keeps_screen_probe_temporal_resolve() {
+        assert!(
+            !GI_SKIP_UPSTREAM_SHADERS.contains(&"34fb51b8a0312e82"),
+            "skipping TemporalResolve bypasses the ambient replacement and leaves the light target black"
+        );
+        for hash in [
+            "39f0e9aeb156a61c",
+            "cb6adcc6da2613ff",
+            "66d8f8f6a74feddb",
+            "f22a76fcb967ee59",
+            "ffdb43445541c981",
+            "b48d48f8304e5bd3",
+            "6bb493a39685ddcc",
+            "8cb27ccf2d50c606",
+            "17e736204a05a105",
+        ] {
+            assert!(GI_SKIP_UPSTREAM_SHADERS.contains(&hash));
+        }
+    }
 
     /// Dword 4 is a root descriptor's view offset; in root constants and
     /// tables it is just user data. Reading a fifth root constant used to
