@@ -38,11 +38,17 @@ uint clamped(uint at) {
     uint cost;
     if (kind <= 1) {
         // Draws: vertex or index count, then instances.
-        // Console captures can contain stale or garbage draw counts in the tens
-        // of millions. Letting even one through can hang a host driver; keep
-        // each indirect draw below one million vertex instances.
-        uint count = min(args.Load(at), 1u << 20);
-        uint instances = min(args.Load(at + 4), (1u << 20) / max(count, 1u));
+        // Console captures can contain stale or garbage draw arguments.
+        // Truncating a corrupt 45-million-vertex draw still leaves a huge
+        // workload, so discard implausibly large records instead of running
+        // a clipped fragment of them.
+        uint count = args.Load(at);
+        uint instances = args.Load(at + 4);
+        if (count > (1u << 20) || instances > (1u << 20) ||
+            (count != 0 && instances > (1u << 20) / count)) {
+            count = 0;
+            instances = 0;
+        }
         cost = count * instances;
         args.Store2(at, uint2(count, instances));
     } else if (kind == 2) {
@@ -332,15 +338,14 @@ mod tests {
         }
     }
 
-    /// Rejected records do not wrap the budget: of 128 garbage draws (2^20
-    /// vertex instances each once clamped) 16 run; of 600 garbage mesh
-    /// dispatches 2 fit the 2^24 work budget.
+    /// Corrupt draw arguments are discarded; of 128 garbage draws none run.
+    /// Of 600 oversized mesh dispatches, 2 fit the 2^24 work budget.
     #[test]
     fn rejected_records_do_not_wrap_the_budget() {
         let Some(draws) = clamped(0, &[u32::MAX], 128, 1) else {
             return; // no host GPU here
         };
-        assert_eq!(draws.iter().filter(|&&count| count != 0).count(), 16);
+        assert_eq!(draws.iter().filter(|&&count| count != 0).count(), 0);
         let meshes = clamped(10, &[u32::MAX], 600, 1).unwrap();
         assert_eq!(meshes.iter().filter(|&&groups| groups != 0).count(), 2);
     }
@@ -376,7 +381,7 @@ mod tests {
     /// finds it spent, and they all run empty.
     #[test]
     fn a_spent_budget_stays_spent() {
-        let Some(twice) = clamped(1, &[u32::MAX], 64, 2) else {
+        let Some(twice) = clamped(1, &[1 << 20, 1, 0, 0, 0], 64, 2) else {
             return; // no host GPU here
         };
         assert!(twice.iter().all(|&count| count == 0));
