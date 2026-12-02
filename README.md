@@ -24,13 +24,15 @@ detects the Radeon RX Vega and reaches the loading path. One run's observer
 reported `Gameplay`, but the inspected captures still show loading artwork or
 a completely black frame; a visible 3D world has not been confirmed.
 
-The run ended at frame 2018 with a D3D12 command-list `Close` failure
-(`0x80004005`). A follow-up run captured a fully black frame at frame 1800.
-That follow-up also exposed misconfigured diagnostic limits: the requested
-8,192 root-view windows exceeded the code's 768-window maximum and fell back to
-256; the mesh-draw budget skipped emulated draws, and the sink pool ran out.
-The process was stopped after committed memory approached 33 GB. These results
-do not establish that the new texture-copy guards fixed the rendering issue.
+The first run ended at frame 2018 with a D3D12 command-list `Close` failure
+(`0x80004005`). A second run captured a fully black frame at frame 1800. It
+also exposed invalid diagnostic values: 8,192 root-view windows exceeded the
+768-window maximum and fell back to 256, while the sink pool remained capped at
+64 slots. A corrected run used the supported 768-window limit and a 4,096
+draw budget; it still filled all 768 windows, refused thousands of root views
+per frame, and reached 31 GB of process commit by frame 1777. I stopped it to
+protect the 32 GB system from memory exhaustion. The world is still black, and
+the texture-copy guard has not been shown to fix rendering.
 
 | Area | Status |
 |---|---|
@@ -39,7 +41,7 @@ do not establish that the new texture-copy guards fixed the rendering issue.
 | Gameplay stage | Observer reported it in one run |
 | Visible 3D gameplay | **Not verified; tested frame is black** |
 | Stability | Command-list failure observed at frame 2018 |
-| Memory | Follow-up test approached 33 GB commit; stopped before further pressure |
+| Memory | Correctly configured run reached 31 GB commit at frame 1777; stopped before exhaustion |
 | D3D12 debug layer | Failed to initialize on this host (`0x887A002D`) |
 
 ## Download a build
