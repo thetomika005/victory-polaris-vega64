@@ -65,7 +65,9 @@ void main() {
             break;
         }
         uint3 g = args.Load3(r * stride);
-        uint gx = (g.y != 0 && g.z != 0) ? g.x : 0;
+        // This title also stores one-dimensional terrain records as (x, 0, 0).
+        // Treat that shape as (x, 1, 1); multiplying by y/z would drop the terrain.
+        uint gx = (g.y == 0 && g.z == 0) ? g.x : ((g.y != 0 && g.z != 0) ? g.x : 0);
         uint left = cap - total;
         uint take = min(gx, left);
         if (build_map != 0) {
