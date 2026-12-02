@@ -54,11 +54,16 @@ jobs:
           } | Select-Object -First 1
 
           if (-not $core) { throw 'AMD64 D3D12Core.dll was not found in the Agility SDK package' }
+          $layers = Get-ChildItem $sdk -Recurse -Filter D3D12SDKLayers.dll | Where-Object {
+            $_.FullName -match '[\\/]x64[\\/]'
+          } | Select-Object -First 1
+          if (-not $layers) { throw 'AMD64 D3D12SDKLayers.dll was not found in the Agility SDK package' }
           Write-Host "Selected AMD64 runtime: $($core.FullName)"
           New-Item target/release/D3D12 -ItemType Directory -Force | Out-Null
           New-Item target/diag/D3D12 -ItemType Directory -Force | Out-Null
           Copy-Item $core.FullName target/release/D3D12/D3D12Core.dll
           Copy-Item $core.FullName target/diag/D3D12/D3D12Core.dll
+          Copy-Item $layers.FullName target/diag/D3D12/D3D12SDKLayers.dll
 
       - name: Build release executable
         shell: pwsh
@@ -91,3 +96,4 @@ jobs:
             target/diag/victory.exe
             target/release/D3D12/D3D12Core.dll
             target/diag/D3D12/D3D12Core.dll
+            target/diag/D3D12/D3D12SDKLayers.dll
