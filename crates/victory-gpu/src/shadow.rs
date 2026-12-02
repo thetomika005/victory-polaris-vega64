@@ -300,7 +300,7 @@ fn window_limit() -> usize {
     static LIMIT: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
     *LIMIT.get_or_init(|| {
         const DEFAULT: usize = 256;
-        const CEILING: usize = DEFAULT + 512;
+        const CEILING: usize = 2048;
         let raw = std::env::var("VICTORY_ROOT_VIEW_WINDOWS").ok();
         let n = match raw.as_deref().map(str::trim) {
             None | Some("") => DEFAULT,
