@@ -373,13 +373,17 @@ struct SinkPool {
 // while the mutex is held, and entries keep their own COM references.
 unsafe impl Send for SinkPool {}
 
-/// At most this many sinks per frame. With 1 MiB SRV/UAV sinks this is also
-/// the 64 MiB default arena byte cap; the byte cap still applies to larger
-/// values.
-const MAX_SINKS: usize = 64;
+/// Hard ceiling on root-view sinks per frame. The actual limit follows the
+/// configured arena size (`VICTORY_ROOT_VIEW_SINK_MB`), so the default still
+/// allows 64 1 MiB sinks while larger arenas can serve more missing views.
+const MAX_SINKS: usize = 1024;
 const DEFAULT_SINK_MB: u64 = 64;
 /// Bytes per arena slot: the reach a root SRV/UAV needs (`sink_bytes`).
 const SINK_SLOT: u64 = 1 << 20;
+
+fn sink_limit(cap: u64) -> usize {
+    (cap / SINK_SLOT).min(MAX_SINKS as u64) as usize
+}
 
 /// Parses the sink cap; `0` disables sinks (always a null view). Kept separate
 /// from [`sink_cap_bytes`] so parsing can be tested without touching the env.
@@ -481,7 +485,7 @@ fn sink(frame: u64, address: u64, bytes: u64) -> Option<SinkView> {
         SINKS_REUSED.fetch_add(1, Ordering::Relaxed);
         return entry.view(pool.arena.as_ref());
     }
-    if pool.sinks.len() >= MAX_SINKS {
+    if pool.sinks.len() >= sink_limit(cap) {
         drop(pool);
         null_sink(frame, address, bytes, crate::shadow::NullCause::WindowRefused);
         return None;
@@ -4273,6 +4277,9 @@ void main(uint3 id : SV_DispatchThreadID) {
         assert_eq!(parse_sink_mb(Some(" 0 ")), 0);
         assert_eq!(parse_sink_mb(Some("128")), 128);
         assert_eq!(parse_sink_mb(Some("not a number")), 64);
+        assert_eq!(sink_limit(64 << 20), 64);
+        assert_eq!(sink_limit(512 << 20), 512);
+        assert_eq!(sink_limit(2048 << 20), MAX_SINKS);
         assert_eq!(sink_bytes(false), 1 << 20);
         assert_eq!(sink_bytes(true), 1 << 20);
     }
