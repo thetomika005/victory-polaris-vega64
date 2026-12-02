@@ -524,6 +524,35 @@ pub(crate) struct CopyLocation {
     footprint: crate::resource::PlacedFootprint,
 }
 
+/// DXGI formats in one type group can be copied without conversion. Formats
+/// outside the groups below are only considered compatible when identical.
+#[cfg(windows)]
+fn copy_format_group(format: i32) -> i32 {
+    match format {
+        1..=4 => 1,   // R32G32B32A32
+        5..=8 => 5,   // R32G32B32
+        9..=14 => 9,  // R16G16B16A16
+        15..=18 => 15, // R32G32
+        19..=22 => 19, // R32G8X24
+        23..=25 => 23, // R10G10B10A2
+        27..=32 => 27, // R8G8B8A8
+        33..=38 => 33, // R16G16
+        39..=43 => 39, // R32
+        44..=47 => 44, // R24G8
+        48..=52 => 48, // R8G8
+        53..=59 => 53, // R16
+        60..=64 => 60, // R8
+        70..=72 => 70, // BC1
+        73..=75 => 73, // BC2
+        76..=78 => 76, // BC3
+        79..=81 => 79, // BC4
+        82..=84 => 82, // BC5
+        90..=91 => 90, // B8G8R8A8
+        92..=93 => 92, // B8G8R8X8
+        _ => format,
+    }
+}
+
 /// Texture to texture on the GPU; buffer to texture through an upload
 /// buffer filled at submission. Texture to buffer (read back) is not done
 /// yet.
@@ -554,6 +583,27 @@ extern "system" fn copy_texture_region(
             ONCE.call_once(|| tracing::warn!("texture to buffer copies not implemented"));
             return;
         };
+        // CopyTextureRegion does not perform format conversion. Recording a
+        // copy between unrelated DXGI type groups makes Close fail and can
+        // remove the device, so keep it out of the host list entirely.
+        if src.kind != FOOTPRINT {
+            let Some(from) = crate::resource::host_resource(src.resource) else {
+                return;
+            };
+            // SAFETY: both host resources are live.
+            let (to_format, from_format) = unsafe {
+                (to.GetDesc().Format.0, from.GetDesc().Format.0)
+            };
+            if copy_format_group(to_format) != copy_format_group(from_format) {
+                #[cfg(feature = "diagnostics")]
+                list.note_op(|| {
+                    format!(
+                        "texture-region copy skipped: incompatible DXGI formats dst={to_format} src={from_format}"
+                    )
+                });
+                return;
+            }
+        }
         // Like CopyResource below, a texture-region copy between title
         // resources that alias one host allocation cannot be recorded with
         // separate COPY_SOURCE and COPY_DEST states. D3D12 rejects the list
