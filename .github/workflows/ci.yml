@@ -24,6 +24,8 @@ jobs:
       # The version and components pinned in rust-toolchain.toml.
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
+      - name: Screen-probe ambient regression test
+        run: cargo test -p victory-gpu --lib gi_skip_keeps_screen_probe_temporal_resolve --locked
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Clippy, diagnostics build
