@@ -529,9 +529,9 @@ pub(crate) struct CopyLocation {
 #[cfg(windows)]
 fn copy_format_group(format: i32) -> i32 {
     match format {
-        1..=4 => 1,   // R32G32B32A32
-        5..=8 => 5,   // R32G32B32
-        9..=14 => 9,  // R16G16B16A16
+        1..=4 => 1,    // R32G32B32A32
+        5..=8 => 5,    // R32G32B32
+        9..=14 => 9,   // R16G16B16A16
         15..=18 => 15, // R32G32
         19..=22 => 19, // R32G8X24
         23..=25 => 23, // R10G10B10A2
@@ -591,9 +591,8 @@ extern "system" fn copy_texture_region(
                 return;
             };
             // SAFETY: both host resources are live.
-            let (to_format, from_format) = unsafe {
-                (to.GetDesc().Format.0, from.GetDesc().Format.0)
-            };
+            let (to_format, from_format) =
+                unsafe { (to.GetDesc().Format.0, from.GetDesc().Format.0) };
             if copy_format_group(to_format) != copy_format_group(from_format) {
                 #[cfg(feature = "diagnostics")]
                 list.note_op(|| {
