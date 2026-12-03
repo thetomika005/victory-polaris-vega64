@@ -1770,7 +1770,22 @@ impl State {
         let image = entry(ResourceType::Uav, at);
         let depth = match role {
             Role::Resolve => entry(ResourceType::Srv, DEPTH),
-            Role::Radiance | Role::Air => image,
+            Role::Radiance | Role::Air => t
+                .used
+                .iter()
+                .filter(|u| u.kind == ResourceType::Srv && u.root == RootType::Table)
+                .filter_map(|u| {
+                    self.table_view(
+                        t,
+                        true,
+                        ResourceType::Srv,
+                        (u.slot, u.table_offset_dwords),
+                    )
+                })
+                .find(|(d, _)| {
+                    d.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE2D
+                        && matches!(d.Format.0 as u32, 19..=22 | 44..=47)
+                }),
         };
         let (Some((of, image)), Some((seen, depth))) = (image, depth) else {
             once!(?role, "no ambient light: other tables");
