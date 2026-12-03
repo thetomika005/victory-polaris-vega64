@@ -376,7 +376,7 @@ unsafe impl Send for SinkPool {}
 /// Hard ceiling on root-view sinks per frame. The actual limit follows the
 /// configured arena size (`VICTORY_ROOT_VIEW_SINK_MB`), so the default still
 /// allows 64 1 MiB sinks while larger arenas can serve more missing views.
-const MAX_SINKS: usize = 1024;
+const MAX_SINKS: usize = 3072;
 const DEFAULT_SINK_MB: u64 = 64;
 /// Bytes per arena slot: the reach a root SRV/UAV needs (`sink_bytes`).
 const SINK_SLOT: u64 = 1 << 20;
@@ -391,7 +391,7 @@ fn parse_sink_mb(raw: Option<&str>) -> u64 {
     match raw.map(str::trim) {
         None | Some("") => DEFAULT_SINK_MB,
         Some(value) => match value.parse::<u64>() {
-            Ok(mb) if mb <= 1024 => mb,
+            Ok(mb) if mb <= 3072 => mb,
             _ => {
                 tracing::warn!(value, "VICTORY_ROOT_VIEW_SINK_MB invalid; using the default");
                 DEFAULT_SINK_MB
@@ -4276,10 +4276,13 @@ void main(uint3 id : SV_DispatchThreadID) {
         assert_eq!(parse_sink_mb(None), 64);
         assert_eq!(parse_sink_mb(Some(" 0 ")), 0);
         assert_eq!(parse_sink_mb(Some("128")), 128);
+        assert_eq!(parse_sink_mb(Some("3072")), 3072);
+        assert_eq!(parse_sink_mb(Some("3073")), 64);
         assert_eq!(parse_sink_mb(Some("not a number")), 64);
         assert_eq!(sink_limit(64 << 20), 64);
         assert_eq!(sink_limit(512 << 20), 512);
-        assert_eq!(sink_limit(2048 << 20), MAX_SINKS);
+        assert_eq!(sink_limit(2048 << 20), 2048);
+        assert_eq!(sink_limit(4096 << 20), MAX_SINKS);
         assert_eq!(sink_bytes(false), 1 << 20);
         assert_eq!(sink_bytes(true), 1 << 20);
     }
