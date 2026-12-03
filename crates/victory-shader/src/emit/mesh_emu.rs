@@ -758,7 +758,7 @@ mod tests {
     }
 
     #[test]
-    fn unpack_vs_omits_pixel_shading_rate_system_input() {
+    fn unpack_vs_omits_rasterizer_generated_pixel_system_inputs() {
         let emu = MeshEmu {
             threads: 32,
             max_vertices: 3,
@@ -769,8 +769,21 @@ mod tests {
             vertex_outputs: vec![],
             prim_outputs: vec![],
         };
-        let ps = fake_ps_container(&[SigElement {
-            name: "SV_ShadingRate".into(),
+        let ps = fake_ps_container(&[
+            SigElement {
+                name: "SV_Barycentrics".into(),
+                index: 0,
+                kind: 28,
+                comp: 9,
+                interp: 0,
+                row: Some(0),
+                col: 0,
+                cols: 3,
+                usage: 0b111,
+                half: false,
+            },
+            SigElement {
+                name: "SV_ShadingRate".into(),
             index: 0,
             kind: 29,
             comp: 5,
@@ -785,7 +798,7 @@ mod tests {
         let vs = unpack_vertex_shader(&emu, Some(&ps)).unwrap();
         let c = Container::parse(&vs).unwrap();
         let outputs = super::super::signature(c.part(FourCC::OSG1).unwrap().data).unwrap();
-        assert!(outputs.iter().all(|output| output.kind != 29));
+        assert!(outputs.iter().all(|output| !matches!(output.kind, 28 | 29)));
         assert!(outputs.iter().any(|output| output.kind == 3));
     }
 
