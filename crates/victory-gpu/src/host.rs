@@ -416,6 +416,10 @@ fn create() -> windows::core::Result<Host> {
             let mut layer: Option<ID3D12Debug> = None;
             match D3D12GetDebugInterface(&mut layer) {
                 Ok(()) => layer.iter().for_each(|l| l.EnableDebugLayer()),
+                Err(e) if e.code().0 == 0x887A002D_u32 as i32 => tracing::warn!(
+                    error = %e,
+                    "D3D12 debug layer unavailable; install the Windows Graphics Tools optional feature and keep the matching Agility SDK D3D12SDKLayers.dll beside D3D12Core.dll"
+                ),
                 Err(e) => tracing::warn!(error = %e, "no D3D12 debug layer"),
             }
             // GPU-based validation (`VICTORY_D3D12_GBV`): out-of-range
@@ -1383,6 +1387,27 @@ enum MeshSupport {
 }
 
 impl Host {
+    /// Whether the driver supports castable resource format lists. Device
+    /// interface version alone does not imply this optional driver feature.
+    pub(crate) fn relaxed_format_casting(&self) -> bool {
+        static SUPPORTED: OnceLock<bool> = OnceLock::new();
+        *SUPPORTED.get_or_init(|| {
+            let mut options = D3D12_FEATURE_DATA_D3D12_OPTIONS12::default();
+            // SAFETY: the query writes one structure with the matching feature ID.
+            let queried = unsafe {
+                self.device.CheckFeatureSupport(
+                    D3D12_FEATURE_D3D12_OPTIONS12,
+                    (&raw mut options).cast(),
+                    size_of_val(&options) as u32,
+                )
+            }
+            .is_ok();
+            let supported = queried && options.RelaxedFormatCastingSupported.as_bool();
+            tracing::info!(queried, supported, "host relaxed format casting support");
+            supported
+        })
+    }
+
     fn mesh_support(&self) -> MeshSupport {
         static MESH: OnceLock<MeshSupport> = OnceLock::new();
         *MESH.get_or_init(|| {

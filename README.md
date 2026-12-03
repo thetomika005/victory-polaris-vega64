@@ -17,32 +17,40 @@ This fork is experimental. It is not a ready-to-play release, and the current Ve
 
 The values above come from the Vega 64 test machine and its GPU probe. System RAM does not increase the card’s 8 GB of video memory.
 
-## Current status (tested 2026-12-02)
+## Current status (tested 2026-12-03)
 
-**The black gameplay screen is still unresolved.** The downloaded diagnostic build
-detects the Radeon RX Vega and reaches the loading path. One run's observer
-reported `Gameplay`, but the inspected captures still show loading artwork or
-a completely black frame; a visible 3D world has not been confirmed.
+**The 3D gameplay black screen and crash are unresolved.** The RX Vega 64 is
+detected, and the visible run rendered the title/loading artwork in full color.
+After the artwork advanced, the window went black while VIctory continued at
+about 27–30 fps. No 3D world has been visually confirmed.
 
-The first run ended at frame 2018 with a D3D12 command-list `Close` failure
-(`0x80004005`). A second run captured a fully black frame at frame 1800. It
-also exposed invalid diagnostic values: 8,192 root-view windows exceeded the
-768-window maximum and fell back to 256, while the sink pool remained capped at
-64 slots. A corrected run used the supported 768-window limit and a 4,096
-draw budget; it still filled all 768 windows, refused thousands of root views
-per frame, and reached 31 GB of process commit by frame 1777. I stopped it to
-protect the 32 GB system from memory exhaustion. The world is still black, and
-the texture-copy guard has not been shown to fix rendering.
+The latest run ended after a D3D12 submission with `0x887A0001` (invalid call).
+The report covered one command list with 4,391 recorded operations. Its last
+six notes were dropped dispatches for compute shader
+`e30970f1727063fd`, but later pipeline refusals report `0x887A0005` (device
+already removed), so those dropped dispatches are not established as the cause.
+The D3D12 debug layer failed to initialize with `0x887A002D`, and DRED returned
+no breadcrumbs; the first invalid command is therefore still unknown.
+Microsoft's D3D12 Agility SDK guidance requires the Windows **Graphics Tools**
+optional feature as well as the matching SDK debug-layer DLL. This test machine
+does not currently allow the capability query without elevation, so that
+prerequisite has not yet been verified or installed.
+
+Earlier runs also showed a command-list `Close` failure (`0x80004005`) and high
+memory use: one run reached 31 GB of process commit at frame 1777 and was
+stopped before system memory was exhausted. A later corrected configuration
+still produced a black frame. Treat all Vega64 gameplay results as experimental
+until a live 3D scene is visible and the run stays stable.
 
 | Area | Status |
 |---|---|
 | GPU detection | RX Vega adapter; FL 12_0, SM 6.6 and wave64 reported |
-| Startup and loading art | Reached; 2D loading captures render in full color |
-| Gameplay stage | Observer reported it in one run |
-| Visible 3D gameplay | **Not verified; tested frame is black** |
-| Stability | Command-list failure observed at frame 2018 |
-| Memory | Correctly configured run reached 31 GB commit at frame 1777; stopped before exhaustion |
-| D3D12 debug layer | Failed to initialize on this host (`0x887A002D`) |
+| Startup and loading art | Visible; full-color 2D artwork renders |
+| Gameplay transition | Artwork advances, then the window turns black |
+| Visible 3D gameplay | **Not verified** |
+| Stability | Latest run ended with device removal (`0x887A0001`); earlier `Close` failure also observed |
+| Memory | Earlier run reached 31 GB process commit; latest run ended before a comparable late-run measurement |
+| D3D12 debug layer / DRED | Debug layer unavailable (`0x887A002D`); no breadcrumbs returned |
 
 ## Download a build
 
@@ -65,6 +73,7 @@ Use your own game files. This project does not include the game or its assets.
 ```powershell
 $game = 'D:\path\to\game_scarlett_master.exe'
 $env:VICTORY_MESH_EMULATION = '1'
+$env:VICTORY_PIPELINE_BUDGET_MS = '8000'
 $env:VICTORY_D3D12_DEBUG = '1'
 $env:VICTORY_D3D12_DRED = '1'
 $env:VICTORY_LOG = 'info'
@@ -72,7 +81,7 @@ $env:VICTORY_LOG = 'info'
   Tee-Object -FilePath .\vega64-run.log
 ```
 
-Keep `victory.exe` beside its `D3D12` folder. Use a fresh log for each run. D3D12 validation can slow the game substantially; disable `VICTORY_D3D12_DEBUG` for ordinary performance checks.
+Keep `victory.exe` beside its `D3D12` folder. Use a fresh log for each run. On Windows 10, install the **Graphics Tools** optional feature before expecting `VICTORY_D3D12_DEBUG=1` to validate calls; the diagnostic build also needs the matching `D3D12SDKLayers.dll` beside `D3D12Core.dll`. Without those components, the run continues without validation and reports `0x887A002D`. `VICTORY_PIPELINE_BUDGET_MS` raises the per-frame wait for first-use host pipelines; 8 seconds is the Vega mesh-emulation diagnostic setting, to avoid dropping a world pass while its pipeline is still compiling. D3D12 validation can slow the game substantially; disable `VICTORY_D3D12_DEBUG` for ordinary performance checks.
 
 ## Help diagnose a black screen
 
@@ -94,8 +103,12 @@ cargo build --release -p victory --features victory-gpu/diagnostics --locked
 cargo build --profile diag -p victory --features diagnostics,victory-gpu/diagnostics --locked
 ```
 
-The GitHub Actions workflow packages the app-local DirectX Agility SDK runtime with the Windows executables. The diagnostic layer did not initialize on the test host, so this run did not get GPU-based D3D12 validation.
+The GitHub Actions workflow packages the app-local DirectX Agility SDK runtime with the Windows executables. On the test host, the debug layer still failed to initialize (`0x887A002D`), so the latest run did not get GPU-based D3D12 validation.
 
-## Related reference\n\n[3amriiato/AMRIATO](https://github.com/3amriiato/AMRIATO) is a separate compatibility test fork with GTX 1070 reports; its mesh-shader-oriented Windows test package is not a Vega64 fix.\n\n## License
+## Related reference
+
+[3amriiato/AMRIATO](https://github.com/3amriiato/AMRIATO) is a separate compatibility test fork with GTX 1070 reports; its mesh-shader-oriented Windows test package is not a Vega64 fix.
+
+## License
 
 GPL-3.0-or-later. See [LICENSE](LICENSE).

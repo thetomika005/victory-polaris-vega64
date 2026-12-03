@@ -167,8 +167,34 @@ fn log(what: &str, key: &str, rest: impl FnOnce() -> String) {
 /// Signalled whenever a worker has made a pipeline.
 static DONE: (Mutex<()>, Condvar) = (Mutex::new(()), Condvar::new());
 
-/// Waiting allowed per title frame, over all threads.
-const BUDGET: Duration = Duration::from_millis(500);
+/// Waiting allowed per title frame, over all threads. The default keeps the
+/// title responsive; Vega mesh-emulation runs can raise it because the first
+/// world frame queues more than a thousand host pipelines.
+const DEFAULT_BUDGET: Duration = Duration::from_millis(500);
+
+fn parse_budget(raw: Option<&str>) -> Option<Duration> {
+    raw?.trim()
+        .parse::<u64>()
+        .ok()
+        .filter(|&ms| (500..=30_000).contains(&ms))
+        .map(Duration::from_millis)
+}
+
+fn budget() -> Duration {
+    static BUDGET: OnceLock<Duration> = OnceLock::new();
+    *BUDGET.get_or_init(|| {
+        let configured = std::env::var("VICTORY_PIPELINE_BUDGET_MS").ok();
+        if let Some(duration) = parse_budget(configured.as_deref()) {
+            tracing::warn!(
+                budget_ms = duration.as_millis() as u64,
+                "VICTORY_PIPELINE_BUDGET_MS overrides the per-frame pipeline wait"
+            );
+            duration
+        } else {
+            DEFAULT_BUDGET
+        }
+    })
+}
 
 /// Pipelines queued and not made yet.
 static WAITING: AtomicU64 = AtomicU64::new(0);
@@ -243,7 +269,7 @@ fn wait(p: &Pending, frame: u64) {
     } else {
         (&FRAME, &WAITED_US)
     };
-    let budget = if p.screen { SCREEN_BUDGET } else { BUDGET };
+    let budget = if p.screen { SCREEN_BUDGET } else { budget() };
     if frame_key.swap(frame, Ordering::Relaxed) != frame {
         waited.store(0, Ordering::Relaxed);
     }
@@ -375,6 +401,16 @@ fn drained() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pipeline_wait_override_is_bounded() {
+        assert_eq!(parse_budget(None), None);
+        assert_eq!(parse_budget(Some("499")), None);
+        assert_eq!(parse_budget(Some("500")), Some(Duration::from_millis(500)));
+        assert_eq!(parse_budget(Some("8000")), Some(Duration::from_secs(8)));
+        assert_eq!(parse_budget(Some("30001")), None);
+        assert_eq!(parse_budget(Some("invalid")), None);
+    }
 
     /// An early start is queued once; a draw waiting for it puts it ahead,
     /// once, unless a worker has taken it.
