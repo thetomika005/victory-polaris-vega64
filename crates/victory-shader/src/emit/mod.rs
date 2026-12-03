@@ -647,6 +647,7 @@ fn signature(part: &[u8]) -> Result<Vec<container::SigElement>, ShaderError> {
             68 => 18,
             69 => 20,
             70 => 15,
+            24 => 29, // shading rate (a pixel-shader input supplied by the rasterizer)
             25 => 30, // cull primitive
             _ => {
                 return Err(ShaderError::Unsupported {

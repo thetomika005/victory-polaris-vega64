@@ -757,6 +757,38 @@ mod tests {
         }
     }
 
+    #[test]
+    fn unpack_vs_omits_pixel_shading_rate_system_input() {
+        let emu = MeshEmu {
+            threads: 32,
+            max_vertices: 3,
+            max_primitives: 1,
+            vertex_dwords: 0,
+            prim_dwords: 0,
+            reads_group_id: false,
+            vertex_outputs: vec![],
+            prim_outputs: vec![],
+        };
+        let ps = fake_ps_container(&[SigElement {
+            name: "SV_ShadingRate".into(),
+            index: 0,
+            kind: 29,
+            comp: 5,
+            interp: 0,
+            row: Some(0),
+            col: 0,
+            cols: 1,
+            usage: 1,
+            half: false,
+        }]);
+
+        let vs = unpack_vertex_shader(&emu, Some(&ps)).unwrap();
+        let c = Container::parse(&vs).unwrap();
+        let outputs = super::super::signature(c.part(FourCC::OSG1).unwrap().data).unwrap();
+        assert!(outputs.iter().all(|output| output.kind != 29));
+        assert!(outputs.iter().any(|output| output.kind == 3));
+    }
+
     use super::super::host::{EmulatedMeshDraw, Host};
     use super::super::{HostShader, Options, emit_with};
     use crate::native::{HwStage, MeshIo, NativeProgram, PsInput, StageIo, Usage, VsOutput};
