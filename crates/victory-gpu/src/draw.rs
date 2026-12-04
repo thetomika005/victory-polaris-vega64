@@ -377,7 +377,7 @@ unsafe impl Send for SinkPool {}
 /// configured arena size (`VICTORY_ROOT_VIEW_SINK_MB`), so the default still
 /// allows 64 1 MiB sinks while larger arenas can serve more missing views.
 const MAX_SINKS: usize = 3072;
-const DEFAULT_SINK_MB: u64 = 64;
+const DEFAULT_SINK_MB: u64 = 512;
 /// Bytes per arena slot: the reach a root SRV/UAV needs (`sink_bytes`).
 const SINK_SLOT: u64 = 1 << 20;
 
@@ -4288,7 +4288,7 @@ void main(uint3 id : SV_DispatchThreadID) {
     /// Root-view sinks are capped and can be turned off entirely.
     #[test]
     fn root_view_sink_cap_and_sizes() {
-        assert_eq!(parse_sink_mb(None), 64);
+        assert_eq!(parse_sink_mb(None), 512);
         assert_eq!(parse_sink_mb(Some(" 0 ")), 0);
         assert_eq!(parse_sink_mb(Some("128")), 128);
         assert_eq!(parse_sink_mb(Some("3072")), 3072);
