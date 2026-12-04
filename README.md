@@ -20,29 +20,31 @@ The repository also contains `MASTER-CONTEXT.md` notes for an RX 560 XT, Intel i
 
 ## Current status (updated 2026-12-04)
 
-**The 3D black screen remains unresolved, and the latest run did not reach gameplay.** GitHub Windows build #59 at commit `f63fbd5` ran on the Vega 64 for three minutes without crashing or reporting device removal, but the internal presented-frame captures at frames 1,024, 2,048 and 4,096 all show the near-black account picker with the “PLAYER A” prompt. The run did not get past that prompt, so its frame rate and draw counts are not gameplay evidence. A controller input is required to continue.
+**The 3D black screen remains unresolved; no gameplay frame has been confirmed.** Two runs used Windows GitHub Actions build #59 on the Vega 64:
 
-The same run reported about 30 fps, 11 draws per frame, and 2.5–2.8 ms GPU time while at the picker. It created 1,573 graphics pipelines and 167 emulated-mesh pipelines, and translated 2,011 shaders. Two graphics PSOs were rejected with `E_INVALIDARG`; the new diagnostic recorded target format values 26 and 2. Those refusals were observed before gameplay and are not established as causes of the world black screen. The shader probe reported wave64 with barycentrics unsupported and no refusal counters.
+- The release run stayed at the “PLAYER A” account picker. It did not receive controller input, so it is not gameplay evidence.
+- The diagnostic executable received a scripted emulated A press (`VICTORY_KEYS=45:Enter`). The capture advanced from the picker at frame 1,024 to full-color loading artwork at frame 2,048. It did not capture 3D gameplay. A visible loading image confirms the input advanced the game, not that the world rendered.
 
-A separate 60-second run enabled the existing `VICTORY_DEBUG_NULL_VIEWS=1` checkerboard diagnostic. It created both cyan (“no view”) and magenta (“view with no host texture”) stand-ins, but it also remained at the account picker. This confirms those descriptor fallback paths are exercised at the picker only; it does not show whether missing views cause black surfaces in the 3D world.
+A separate run of that diagnostic executable enabled D3D12 GPU-based validation. It emitted 1,361 resource validation warnings before the unchanged memory guard stopped the run at 31,090 MiB process private memory. The largest groups were SRV dimension mismatches: shaders expecting structured buffers with raw descriptors (910 reports) and shaders expecting raw buffers with structured descriptors (438 reports). There were also SRV/UAV format channel-class mismatches. These are concrete descriptor/shader-interface defects to investigate, but the log does not establish that any single warning caused the black screen or a device removal. The validation run ended by the memory guard; it did not confirm gameplay or a fix.
 
-The three-minute run reached 23,934 MiB private memory and 17,892 MiB working set before the test limit stopped it. Keep the existing 28 GiB guard. No crash or device removal occurred.
+The diagnostic run showed steep memory growth: private memory rose from 3,916 MiB to 31,090 MiB in about 2 minutes 16 seconds. Keep the existing memory guard. Do not raise memory budgets based on this run.
 
 A previous session reported that only character silhouettes appeared in a scene. The exact build, run ID, and capture were not preserved, so this remains a historical user-reported observation and is not attributed to build #59 or treated as proof of a fully rendered 3D world.
 
-An earlier hardware run (#39) rendered the 2D loading artwork and reached the “VICE CITY, TWO YEARS AGO” transition, but the frame-3395 capture still showed the title card or black output. That run measured 0.2–0.8 fps and substantial host preparation time. Loading art, submitted draws, a successful build, and a PNG do not prove that the 3D world rendered.
+Earlier Vega 64 runs also reached loading artwork and the “VICE CITY, TWO YEARS AGO” transition, but their captures showed the title card or black output. Those runs measured 0.2–0.8 fps and substantial host preparation time. Loading art, submitted draws, a successful build, and a PNG do not prove that the 3D world rendered.
 
 | Area | Status |
 |---|---|
 | GPU detection | RX Vega adapter; FL 12_0, SM 6.6 and wave64 reported |
 | Startup and picker | The near-black account picker is visible in captured present frames |
-| Gameplay | **Not reached in the latest run; the game remains at “PLAYER A”** |
-| Pipeline diagnostics | 1,573 graphics and 167 emulated-mesh pipelines created at the picker; 2 graphics PSOs refused with `E_INVALIDARG` |
+| Emulated controller input | Scripted A press advanced from the picker to loading artwork |
+| Gameplay | **3D gameplay not visually confirmed** |
+| GPU validation | 1,361 descriptor/resource warnings; main groups are SRV dimension mismatches |
 | Historical partial rendering | A prior session reported silhouettes only; build/run provenance is unavailable |
+| Stability and memory | Validation run stopped by the memory guard at 31,090 MiB private memory |
 | Visible 3D gameplay | **Not verified** |
-| Latest Windows build | #59 passed at `f63fbd5`; release tag `vega64-agility-59` |
-| Stability and memory | No crash or device removal in this run; peak process private memory was 23,934 MiB, below the unchanged 28 GiB guard |
-| Diagnostic limitations | Internal captures establish the account-picker state. `VICTORY_PRESENT_LAST_TARGET=1` was set, so this was a diagnostic configuration |
+
+The next investigation should trace the logged raw/structured SRV mismatches from translated shader resource expectations to the matching host descriptor slots. Treat them as leads, not as a proven black-screen cause. Do not increase memory budgets or change several variables in one experiment.
 
 Only call this fixed after a live Vega 64 run visibly renders the 3D world and remains stable. The RX 560 XT notes in `MASTER-CONTEXT.md` must not be presented as Vega 64 validation.
 
@@ -97,7 +99,7 @@ cargo build --release -p victory --features victory-gpu/diagnostics --locked
 cargo build --profile diag -p victory --features diagnostics,victory-gpu/diagnostics --locked
 ```
 
-The GitHub Actions workflow packages the app-local DirectX Agility SDK runtime with the Windows executables. Windows build #56 passed on `24c5f414`. The separate CI check failed: Clippy reported 23 denied warnings in other modules, and the repository policy test rejected `apps/victory/victory-agility.def`. The current build has not been run on the Vega 64; a successful Actions build is not gameplay validation.
+The GitHub Actions workflow packages the app-local DirectX Agility SDK runtime with the Windows executables. Windows build #59 passed on commit `f63fbd5` and ran on the Vega 64. The separate CI check failed: Clippy reported 23 denied warnings in other modules, and the repository policy test rejected `apps/victory/victory-agility.def`. The successful build and loading-art capture are not gameplay validation.
 
 ## Related reference
 
