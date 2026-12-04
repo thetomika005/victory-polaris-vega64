@@ -20,27 +20,29 @@ The repository also contains `MASTER-CONTEXT.md` notes for an RX 560 XT, Intel i
 
 ## Current status (updated 2026-12-04)
 
-**The 3D black screen remains unresolved; no complete 3D gameplay frame has been visually confirmed.** GitHub Windows build #59 at commit `f63fbd5` ran on the Vega 64 for three minutes without crashing or reporting device removal. The visible game process stayed responsive and reported about 30 fps, 11 draws per frame, and 2.5–2.6 ms GPU time. The run used the existing mesh-emulation and memory settings, including the diagnostic `VICTORY_PRESENT_LAST_TARGET=1` override. The automation could not capture the game image, so these runtime counters do not prove that the 3D world was visible.
+**The 3D black screen remains unresolved, and the latest run did not reach gameplay.** GitHub Windows build #59 at commit `f63fbd5` ran on the Vega 64 for three minutes without crashing or reporting device removal, but the internal presented-frame captures at frames 1,024, 2,048 and 4,096 all show the near-black account picker with the “PLAYER A” prompt. The run did not get past that prompt, so its frame rate and draw counts are not gameplay evidence. A controller input is required to continue.
 
-Build #59 created 1,573 graphics pipelines and 167 emulated-mesh pipelines, and translated 2,011 shaders. Two graphics PSOs were rejected with `E_INVALIDARG`; the new diagnostic recorded one target format value of 26 and one of 2. The remaining logged blend, rasterizer, depth, topology, and sample fields appear valid, so these two refusals alone do not explain a fully black scene. The shader probe reported wave64 with barycentrics unsupported and no refusal counters. No device-removal or missing-view warning appeared.
+The same run reported about 30 fps, 11 draws per frame, and 2.5–2.8 ms GPU time while at the picker. It created 1,573 graphics pipelines and 167 emulated-mesh pipelines, and translated 2,011 shaders. Two graphics PSOs were rejected with `E_INVALIDARG`; the new diagnostic recorded target format values 26 and 2. Those refusals were observed before gameplay and are not established as causes of the world black screen. The shader probe reported wave64 with barycentrics unsupported and no refusal counters.
 
-The process reached 23,934 MiB private memory and 17,892 MiB working set before the three-minute test limit stopped it. Keep the existing 28 GiB guard. The run log also reported 545 null placed-texture slots; this is a lead for a controlled missing-texture diagnostic, not proof that those slots cause the black screen.
+A separate 60-second run enabled the existing `VICTORY_DEBUG_NULL_VIEWS=1` checkerboard diagnostic. It created both cyan (“no view”) and magenta (“view with no host texture”) stand-ins, but it also remained at the account picker. This confirms those descriptor fallback paths are exercised at the picker only; it does not show whether missing views cause black surfaces in the 3D world.
 
-A previous session reported that only character silhouettes appeared in the scene. The exact build, run ID, and capture were not preserved, so this remains a historical user-reported observation and is not attributed to build #59 or treated as proof of a fully rendered 3D world.
+The three-minute run reached 23,934 MiB private memory and 17,892 MiB working set before the test limit stopped it. Keep the existing 28 GiB guard. No crash or device removal occurred.
+
+A previous session reported that only character silhouettes appeared in a scene. The exact build, run ID, and capture were not preserved, so this remains a historical user-reported observation and is not attributed to build #59 or treated as proof of a fully rendered 3D world.
 
 An earlier hardware run (#39) rendered the 2D loading artwork and reached the “VICE CITY, TWO YEARS AGO” transition, but the frame-3395 capture still showed the title card or black output. That run measured 0.2–0.8 fps and substantial host preparation time. Loading art, submitted draws, a successful build, and a PNG do not prove that the 3D world rendered.
 
 | Area | Status |
 |---|---|
 | GPU detection | RX Vega adapter; FL 12_0, SM 6.6 and wave64 reported |
-| Startup and loading art | Visible; full-color 2D artwork renders |
-| Gameplay process | Build #59 stayed responsive for 3 minutes at about 30 fps and 11 draws/frame |
-| Pipeline diagnostics | 1,573 graphics and 167 emulated-mesh pipelines created; 2 graphics PSOs refused with `E_INVALIDARG` |
+| Startup and picker | The near-black account picker is visible in captured present frames |
+| Gameplay | **Not reached in the latest run; the game remains at “PLAYER A”** |
+| Pipeline diagnostics | 1,573 graphics and 167 emulated-mesh pipelines created at the picker; 2 graphics PSOs refused with `E_INVALIDARG` |
 | Historical partial rendering | A prior session reported silhouettes only; build/run provenance is unavailable |
 | Visible 3D gameplay | **Not verified** |
 | Latest Windows build | #59 passed at `f63fbd5`; release tag `vega64-agility-59` |
 | Stability and memory | No crash or device removal in this run; peak process private memory was 23,934 MiB, below the unchanged 28 GiB guard |
-| Diagnostic limitations | The desktop capture API could not capture the game window. The run used `VICTORY_PRESENT_LAST_TARGET=1`, so it is a diagnostic configuration |
+| Diagnostic limitations | Internal captures establish the account-picker state. `VICTORY_PRESENT_LAST_TARGET=1` was set, so this was a diagnostic configuration |
 
 Only call this fixed after a live Vega 64 run visibly renders the 3D world and remains stable. The RX 560 XT notes in `MASTER-CONTEXT.md` must not be presented as Vega 64 validation.
 
