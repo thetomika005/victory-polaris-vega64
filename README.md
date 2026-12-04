@@ -20,9 +20,9 @@ The repository also contains `MASTER-CONTEXT.md` notes for an RX 560 XT, Intel i
 
 ## Current status (updated 2026-12-04)
 
-**The 3D black screen is unresolved; no 3D gameplay frame has been visually confirmed.** The latest known gameplay diagnostic (run #50) reached the black scene after the loading artwork, then exited with D3D12 device removal (`0x887A0005`, `DXGI_ERROR_DEVICE_REMOVED`). Its final interval reported only one draw per frame. Process commit was about 25 GiB when the run was stopped under the existing memory guard. Do not raise the guard or increase fallback memory budgets based on this run.
+**The 3D black screen remains unresolved; no complete 3D gameplay frame has been visually confirmed.** Windows build #52 passed on GitHub for commit `b0dac5d` (`Restore graphics state after depth copies`). A visible Vega 64 run of that artifact rendered the full-color loading artwork, then turned black at about 29 fps with 3 draws per frame. The process exited after D3D12 reported an invalid call/device removal (`0x887A0001`); the DRED report had no breadcrumbs. Private commit reached about 24.9 GiB, below the unchanged 28 GiB guard. The graphics-state rebind patch did not clear the black screen in this run.
 
-The latest previously completed GitHub Windows build was #51 at commit `bf1c227`; it passed compilation and packaging. CI run #36 for that revision failed. Neither result tests gameplay. This fork now includes commit `b0dac5d` (`Restore graphics state after depth copies`): when a depth-copy operation uses a compute pipeline, it rebinds descriptor heaps and restores the active graphics root signature and pipeline state before drawing again. This is a focused hypothesis from source/D3D12 diagnostics, **not a confirmed fix**. It still needs a GitHub build and a visible Vega 64 gameplay test.
+A previous session reported that only character silhouettes appeared in the scene. The exact build, run ID, and capture were not preserved, so this is recorded as a historical user-reported observation and is not attributed to build #52 or treated as proof of a fully rendered 3D world.
 
 An earlier hardware run (#39) rendered the 2D loading artwork and reached the “VICE CITY, TWO YEARS AGO” transition, but the frame-3395 capture still showed the title card or black output. That run measured 0.2–0.8 fps and substantial host preparation time. Loading art, submitted draws, a successful build, and a PNG do not prove that the 3D world rendered.
 
@@ -30,15 +30,15 @@ An earlier hardware run (#39) rendered the 2D loading artwork and reached the �
 |---|---|
 | GPU detection | RX Vega adapter; FL 12_0, SM 6.6 and wave64 reported |
 | Startup and loading art | Visible; full-color 2D artwork renders |
-| Gameplay | Black output in the latest observed run; device removal followed |
+| Gameplay | Latest visible run turned black after loading art and exited after D3D12 invalid-call/device-removal (`0x887A0001`) |
+| Historical partial rendering | A prior session reported silhouettes only; build/run provenance is unavailable |
 | Visible 3D gameplay | **Not verified** |
-| Latest Windows build | #51 passed at `bf1c227`; it predates `b0dac5d` |
-| Current code hypothesis | `b0dac5d` restores graphics heaps/root signature/PSO after depth-copy compute work; not yet built or hardware-tested |
-| Stability and memory | Earlier guarded runs approached 28 GiB process commit; keep the existing guard |
-| D3D12 validation | Disabled in the latest hardware run; earlier debug-layer initialization failed with `0x887A002D` |
+| Latest Windows build | #52 passed at `b0dac5d`; the visible hardware run still failed to render 3D |
+| Current code hypothesis | Graphics heaps/root signature/PSO are restored after depth-copy compute work; build #52 did not resolve the symptom |
+| Stability and memory | Latest run exited below the 28 GiB process-commit guard; keep the existing guard |
+| D3D12 validation | Enabled for this run; DRED produced no breadcrumbs. Earlier debug-layer initialization also failed with `0x887A002D` on another run |
 
 Only call this fixed after a live Vega 64 run visibly renders the 3D world and remains stable. The RX 560 XT notes in `MASTER-CONTEXT.md` must not be presented as Vega 64 validation.
-
 ## Download a build
 
 Open [GitHub Actions](https://github.com/thetomika005/victory-polaris-vega64/actions/workflows/build-windows.yml), select the latest successful Windows build, and download the `victory-polaris-windows-x64` artifact. Extract the ZIP while preserving its folders. The diagnostic build uses the adjacent `D3D12` folder for the Agility SDK runtime and debug layer.
@@ -90,7 +90,7 @@ cargo build --release -p victory --features victory-gpu/diagnostics --locked
 cargo build --profile diag -p victory --features diagnostics,victory-gpu/diagnostics --locked
 ```
 
-The GitHub Actions workflow packages the app-local DirectX Agility SDK runtime with the Windows executables. The latest previously completed Windows build was #51 at `bf1c227`; it predates the current source patch `b0dac5d`. A successful Actions build is not gameplay validation.
+The GitHub Actions workflow packages the app-local DirectX Agility SDK runtime with the Windows executables. Windows build #52 passed on `b0dac5d`; its visible hardware run still showed the black-screen failure. A successful Actions build is not gameplay validation.
 
 ## Related reference
 
