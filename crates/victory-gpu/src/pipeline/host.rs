@@ -566,11 +566,24 @@ pub(crate) fn integer_format(format: u32) -> bool {
 
 /// Blend desc with blending disabled for integer render targets.
 pub(crate) fn host_blend(g: &GraphicsState) -> D3D12_BLEND_DESC {
-    if integer_format(g.targets.RTFormats[0].0 as u32) {
-        D3D12_BLEND_DESC::default()
-    } else {
-        g.blend
+    let mut blend = g.blend;
+    let count = g.targets.NumRenderTargets.min(8) as usize;
+    let mut integer_target = false;
+    for (index, format) in g.targets.RTFormats.iter().take(count).enumerate() {
+        if integer_format(format.0 as u32) {
+            // D3D12 rejects blending on integer render targets. MRT pipelines
+            // can mix integer and float formats, so checking only RT0 leaves
+            // an invalid blend state whenever a later target is integer.
+            blend.RenderTarget[index].BlendEnable = false.into();
+            integer_target = true;
+        }
     }
+    if integer_target {
+        // Per-target blend settings are now intentionally different when the
+        // title also blends a float target.
+        blend.IndependentBlendEnable = true.into();
+    }
+    blend
 }
 pub(crate) mod shader_diag {
     use std::collections::HashSet;
