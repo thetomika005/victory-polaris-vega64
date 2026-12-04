@@ -2,7 +2,7 @@
 
 A Windows build of VIctory configured for testing Grand Theft Auto VI Xbox Series S software on an AMD Radeon RX Vega 64.
 
-This fork is experimental. It is not a ready-to-play release, and the 3D gameplay black screen remains unresolved.
+This fork is experimental. It is not a ready-to-play release, and the current Vega 64 test still has a black gameplay screen.
 
 ## Test system
 
@@ -15,32 +15,33 @@ This fork is experimental. It is not a ready-to-play release, and the 3D gamepla
 | GPU features reported by the runtime | D3D12 feature level 12_0, shader model 6.6, minimum wave size 64 |
 | Mesh shaders | Compute and vertex emulation |
 
-The values above come from the Vega 64 test machine and its GPU probe. System RAM does not increase the card's 8 GB of video memory.
+The values above come from the Vega 64 test machine and its GPU probe. System RAM does not increase the card’s 8 GB of video memory.
+The repository also contains `MASTER-CONTEXT.md` notes for an RX 560 XT, Intel i3-12100F, and 16 GB system. Those observations belong to a different machine/repository lineage and are not Vega 64 test evidence; use them only when their hardware and revision are explicitly identified.
 
-## Current status (2026-12-04)
+## Current status (updated 2026-12-04)
 
-**No 3D gameplay frame has been visually confirmed.** The latest hardware capture is from build #39 (commit `2b41ed6`): it rendered the 2D loading artwork, advanced to the “VICE CITY, TWO YEARS AGO” transition, and submitted thousands of draws, but the capture at frame 3395 still shows the title card or black output.
+**The 3D black screen is unresolved; no 3D gameplay frame has been visually confirmed.** The latest known gameplay diagnostic (run #50) reached the black scene after the loading artwork, then exited with D3D12 device removal (`0x887A0005`, `DXGI_ERROR_DEVICE_REMOVED`). Its final interval reported only one draw per frame. Process commit was about 25 GiB when the run was stopped under the existing memory guard. Do not raise the guard or increase fallback memory budgets based on this run.
 
-Build #41 completed successfully on GitHub for commit `6b14faf` and produced a Windows artifact. That commit disables blending on integer render targets in mixed MRT pipelines, where D3D12 rejects blending. It has not yet been tested in gameplay, so it is not evidence that the black screen is fixed.
+The latest previously completed GitHub Windows build was #51 at commit `bf1c227`; it passed compilation and packaging. CI run #36 for that revision failed. Neither result tests gameplay. This fork now includes commit `b0dac5d` (`Restore graphics state after depth copies`): when a depth-copy operation uses a compute pipeline, it rebinds descriptor heaps and restores the active graphics root signature and pipeline state before drawing again. This is a focused hypothesis from source/D3D12 diagnostics, **not a confirmed fix**. It still needs a GitHub build and a visible Vega 64 gameplay test.
 
-Follow-up commit `cddee094` raises the bounded root-view fallback arena from 64 MiB to 512 MiB (up to 512 one-MiB fallback views per frame). Local diagnostics showed the 64-slot pool exhausting and binding null root views during mesh emulation. This adds up to 448 MiB of host-side buffer capacity and has not yet been built or verified on the Vega 64.
-
-The last hardware run reached 0.2–0.8 fps, with 295–657 ms of GPU work and 604–2,517 ms of host preparation per frame. A bounded run was stopped at 28,711 MiB process commit. Another run ended with device removal (`0x887A0005`) at about 18 GiB. Keep the 28 GiB guard; system RAM does not add to GPU VRAM.
+An earlier hardware run (#39) rendered the 2D loading artwork and reached the “VICE CITY, TWO YEARS AGO” transition, but the frame-3395 capture still showed the title card or black output. That run measured 0.2–0.8 fps and substantial host preparation time. Loading art, submitted draws, a successful build, and a PNG do not prove that the 3D world rendered.
 
 | Area | Status |
 |---|---|
-| GPU detection | RX Vega adapter; FL 12_0, SM 6.6, wave64 reported |
+| GPU detection | RX Vega adapter; FL 12_0, SM 6.6 and wave64 reported |
 | Startup and loading art | Visible; full-color 2D artwork renders |
-| Gameplay transition | High-draw stage reached; captures still show the title card/black output |
+| Gameplay | Black output in the latest observed run; device removal followed |
 | Visible 3D gameplay | **Not verified** |
-| Speed and stability | Extremely slow; prior runs reached the memory guard or device removal |
+| Latest Windows build | #51 passed at `bf1c227`; it predates `b0dac5d` |
+| Current code hypothesis | `b0dac5d` restores graphics heaps/root signature/PSO after depth-copy compute work; not yet built or hardware-tested |
+| Stability and memory | Earlier guarded runs approached 28 GiB process commit; keep the existing guard |
 | D3D12 validation | Disabled in the latest hardware run; earlier debug-layer initialization failed with `0x887A002D` |
 
-A successful build, loading image, draw count, or PNG is not proof that the 3D world renders. Re-test on the Vega 64 and confirm the world in the live window before calling the issue fixed.
+Only call this fixed after a live Vega 64 run visibly renders the 3D world and remains stable. The RX 560 XT notes in `MASTER-CONTEXT.md` must not be presented as Vega 64 validation.
 
 ## Download a build
 
-Open [GitHub Actions](https://github.com/thetomika005/victory-polaris-vega64/actions/workflows/build-windows.yml), select a successful Windows build, and download the `victory-polaris-windows-x64` artifact. Extract the ZIP while preserving its folders. The diagnostic executable uses the adjacent `D3D12` folder for the Agility SDK runtime and debug layer.
+Open [GitHub Actions](https://github.com/thetomika005/victory-polaris-vega64/actions/workflows/build-windows.yml), select the latest successful Windows build, and download the `victory-polaris-windows-x64` artifact. Extract the ZIP while preserving its folders. The diagnostic build uses the adjacent `D3D12` folder for the Agility SDK runtime and debug layer.
 
 ## Run a GPU check
 
@@ -71,9 +72,14 @@ Keep `victory.exe` beside its `D3D12` folder. Use a fresh log for each run. On W
 
 ## Help diagnose a black screen
 
-Include the complete `vega64-run.log`, especially D3D12 validation errors, command-list failures, shader translation refusals, and device-removal messages. Also report when the screen goes black, whether controls and audio continue, and the adapter, shader model, wave size, Windows version, and RAM.
+Include the following when sharing a run:
 
-A colorful loading image does not prove that the 3D world rendered. The 2026-12-02 Vega64 captures and logs are in the local test output, not bundled with the release.
+- The complete `vega64-run.log`, especially D3D12 validation errors, command-list failures, shader translation refusals, and device-removal messages.
+- Whether the screen is black at startup, during loading, or only after gameplay begins.
+- Whether controls and game audio continue while the screen is black.
+- The reported adapter, shader model, minimum wave size, Windows version, and RAM.
+
+A colorful loading image does not prove that the 3D world rendered. Confirm gameplay visually in the live window and check that world frames contain substantial draw activity before calling the issue fixed. The 2026-12-02 Vega64 captures and logs are in the local test output, not bundled with the release.
 
 ## Build from source
 
@@ -84,7 +90,7 @@ cargo build --release -p victory --features victory-gpu/diagnostics --locked
 cargo build --profile diag -p victory --features diagnostics,victory-gpu/diagnostics --locked
 ```
 
-GitHub Actions builds package the app-local DirectX Agility SDK runtime with the Windows executables. The latest CI attempt also exposed a Windows test-linker configuration issue; the fix that scopes the SDK export file to `victory.exe` is awaiting CI validation.
+The GitHub Actions workflow packages the app-local DirectX Agility SDK runtime with the Windows executables. The latest previously completed Windows build was #51 at `bf1c227`; it predates the current source patch `b0dac5d`. A successful Actions build is not gameplay validation.
 
 ## Related reference
 
