@@ -4,6 +4,12 @@ fn main() {
         let definition =
             std::path::PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap())
                 .join("victory-agility.def");
-        println!("cargo:rustc-link-arg=/DEF:{}", definition.display());
+        // The SDK exports belong to the application binary only. Applying
+        // this .def to integration-test executables leaves the test linker
+        // with unresolved D3D12SDKPath and D3D12SDKVersion symbols.
+        println!(
+            "cargo:rustc-link-arg-bin=victory=/DEF:{}",
+            definition.display()
+        );
     }
 }
