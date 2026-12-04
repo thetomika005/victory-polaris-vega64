@@ -4292,8 +4292,8 @@ void main(uint3 id : SV_DispatchThreadID) {
         assert_eq!(parse_sink_mb(Some(" 0 ")), 0);
         assert_eq!(parse_sink_mb(Some("128")), 128);
         assert_eq!(parse_sink_mb(Some("3072")), 3072);
-        assert_eq!(parse_sink_mb(Some("3073")), 64);
-        assert_eq!(parse_sink_mb(Some("not a number")), 64);
+        assert_eq!(parse_sink_mb(Some("3073")), 512);
+        assert_eq!(parse_sink_mb(Some("not a number")), 512);
         assert_eq!(sink_limit(64 << 20), 64);
         assert_eq!(sink_limit(512 << 20), 512);
         assert_eq!(sink_limit(2048 << 20), 2048);
