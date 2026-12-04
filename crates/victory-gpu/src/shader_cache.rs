@@ -111,8 +111,10 @@ pub fn host_shader(container: &[u8], mesh: MeshMode) -> (Result<HostShader, Stri
         // wave32; emit those programs for wave64 instead (`host.rs`).
         wave64: crate::host::Host::wave64_only(),
     };
-    let translate =
-        |c: &[u8]| victory_shader::emit::translate_with(c, options).map_err(|e| e.to_string());
+    let translate = |c: &[u8]| {
+        victory_shader::emit::translate_with(c, options)
+            .map_err(|e| describe_translation_error(c, e))
+    };
     // Options are not part of the cache key: keep wave32 and wave64 entries
     // apart so a prebuild/translate pass cannot hand the run a wave32 shader.
     let id = match (mesh, options.wave64) {
@@ -125,6 +127,34 @@ pub fn host_shader(container: &[u8], mesh: MeshMode) -> (Result<HostShader, Stri
         Some(cache) => cached(cache, build(), id, container, translate),
         None => (translate(container), false),
     }
+}
+
+/// Adds the exact native instruction to translation failures when the
+/// reported GFX10 byte offset maps to a decoded instruction.
+fn describe_translation_error(container: &[u8], error: victory_shader::ShaderError) -> String {
+    let message = error.to_string();
+    let offset = match &error {
+        victory_shader::ShaderError::Isa { offset, .. }
+        | victory_shader::ShaderError::Unsupported { offset, .. } => *offset,
+        _ => return message,
+    };
+    let instruction = (|| {
+        let parsed = victory_shader::Container::parse(container).ok()?;
+        let part = parsed
+            .part(victory_shader::FourCC::DXIL)
+            .or_else(|| parsed.part(victory_shader::FourCC::ACCC))?;
+        let program = victory_shader::native_programs(part.data)
+            .ok()?
+            .into_iter()
+            .find(|p| matches!(p.stage, HwStage::Vs | HwStage::Ps | HwStage::Cs | HwStage::Ms))?;
+        let code = program.patched_code();
+        let instructions = victory_shader::gfx10::decode(&code).ok()?;
+        let instruction = instructions.iter().find(|i| i.offset == offset)?;
+        Some(instruction.text(program.wave64))
+    })();
+    instruction.map_or(message.clone(), |text| {
+        format!("{message}; GFX10 instruction: {text}")
+    })
 }
 
 /// The cache entry's converter: the build and the container in, the
