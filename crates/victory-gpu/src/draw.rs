@@ -1,3 +1,4 @@
+
 //! Draws on the host GPU (decision 0007, step 3). A list keeps the state
 //! the title sets for its draws (pipeline, descriptor heaps, root
 //! arguments, vertex and index buffers, targets); each draw then brings the
@@ -1054,9 +1055,21 @@ impl State {
         }
         // A depth copy of ours (`crate::twin`) ran a compute pipeline.
         if list.take_rebind() {
-            // SAFETY: an open list and a live pipeline.
-            unsafe { l.SetPipelineState(&p.pso) };
-            (self.host_pipeline, self.host_roots[1]) = (p.pso.as_raw() as usize, 0);
+            // The depth copy replaced the command list's compute root
+            // signature. Restore this graphics pipeline's heaps and root too.
+            self.host_heaps_set = false;
+            let memory_heap = self.heaps[0] == 0
+                && p.stages
+                    .iter()
+                    .any(|s| s.memory.is_some() || has_root_views(&s.translated().host));
+            self.bind_heaps(list, memory_heap);
+            // SAFETY: an open list and live objects.
+            unsafe {
+                l.SetGraphicsRootSignature(&p.root);
+                l.SetPipelineState(&p.pso);
+            }
+            (self.host_pipeline, self.host_roots[0]) =
+                (p.pso.as_raw() as usize, p.root.as_raw() as usize);
         }
         true
     }
@@ -1142,6 +1155,8 @@ impl State {
         // compute pipeline.
         if list.take_rebind() {
             (self.host_pipeline, self.host_roots[1]) = (0, 0);
+            // Rebind heaps before restoring a root signature with direct indexing.
+            self.host_heaps_set = false;
         }
         // Heaps first: a root signature with directly indexed heaps must be
         // set after them. Title memory's views need a view heap: ours where
@@ -1224,19 +1239,22 @@ impl State {
         // (`crate::twin`), with a compute pipeline: this one's again
         // (root arguments are set below).
         if list.take_rebind() {
+            // Stage table creation may copy a depth twin after heaps were bound.
+            self.host_heaps_set = false;
+            let memory_heap = self.heaps[0] == 0
+                && (stage.memory.is_some() || has_root_views(&t.host));
+            self.bind_heaps(list, memory_heap);
             // SAFETY: an open list, a live root signature and pipeline.
             unsafe {
                 if host_compute {
                     l.SetComputeRootSignature(root);
+                } else {
+                    l.SetGraphicsRootSignature(root);
                 }
                 l.SetPipelineState(pso);
             }
             self.host_pipeline = pso.as_raw() as usize;
-            self.host_roots[1] = if host_compute {
-                root.as_raw() as usize
-            } else {
-                0
-            };
+            self.host_roots[usize::from(host_compute)] = root.as_raw() as usize;
             if host_compute && !self.bind_marks(list, marks, true) {
                 return false;
             }
@@ -2154,9 +2172,21 @@ impl State {
         let l = &list.list;
         // A depth copy of ours (`crate::twin`) ran a compute pipeline.
         if list.take_rebind() {
-            // SAFETY: an open list and a live pipeline.
-            unsafe { l.SetPipelineState(&p.pso) };
-            (self.host_pipeline, self.host_roots[1]) = (p.pso.as_raw() as usize, 0);
+            // Restore the mesh-emulated graphics pipeline after the internal
+            // depth copy replaced its root signature.
+            self.host_heaps_set = false;
+            let memory_heap = self.heaps[0] == 0
+                && p.stages
+                    .iter()
+                    .any(|s| s.memory.is_some() || has_root_views(&s.translated().host));
+            self.bind_heaps(list, memory_heap);
+            // SAFETY: an open list and live objects.
+            unsafe {
+                l.SetGraphicsRootSignature(&p.root);
+                l.SetPipelineState(&p.pso);
+            }
+            (self.host_pipeline, self.host_roots[0]) =
+                (p.pso.as_raw() as usize, p.root.as_raw() as usize);
         }
         // SAFETY: an open list; `output_gpu` is a valid default buffer transitioned to SRV.
         unsafe {
