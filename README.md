@@ -20,9 +20,13 @@ The repository also contains `MASTER-CONTEXT.md` notes for an RX 560 XT, Intel i
 
 ## Current status (updated 2026-12-04)
 
-**The 3D black screen remains unresolved; no complete 3D gameplay frame has been visually confirmed.** The latest visible Vega 64 hardware run is still build #52 at commit `b0dac5d`: it rendered full-color loading artwork, then turned black at about 29 fps with 3 draws per frame. The process exited after D3D12 reported an invalid call/device removal (`0x887A0001`); the DRED report had no breadcrumbs. Private commit reached about 24.9 GiB, below the unchanged 28 GiB guard. Builds #55 and #56 add exact GFX10 instruction text to shader refusal diagnostics and always bind fallback view/sampler heaps before directly indexed root signatures. The Windows build #56 passed on GitHub, but it has not yet been run on the Vega 64, so these changes are not hardware-validated.
+**The 3D black screen remains unresolved; no complete 3D gameplay frame has been visually confirmed.** GitHub Windows build #59 at commit `f63fbd5` ran on the Vega 64 for three minutes without crashing or reporting device removal. The visible game process stayed responsive and reported about 30 fps, 11 draws per frame, and 2.5–2.6 ms GPU time. The run used the existing mesh-emulation and memory settings, including the diagnostic `VICTORY_PRESENT_LAST_TARGET=1` override. The automation could not capture the game image, so these runtime counters do not prove that the 3D world was visible.
 
-A previous session reported that only character silhouettes appeared in the scene. The exact build, run ID, and capture were not preserved, so this is recorded as a historical user-reported observation and is not attributed to build #52 or treated as proof of a fully rendered 3D world.
+Build #59 created 1,573 graphics pipelines and 167 emulated-mesh pipelines, and translated 2,011 shaders. Two graphics PSOs were rejected with `E_INVALIDARG`; the new diagnostic recorded one target format value of 26 and one of 2. The remaining logged blend, rasterizer, depth, topology, and sample fields appear valid, so these two refusals alone do not explain a fully black scene. The shader probe reported wave64 with barycentrics unsupported and no refusal counters. No device-removal or missing-view warning appeared.
+
+The process reached 23,934 MiB private memory and 17,892 MiB working set before the three-minute test limit stopped it. Keep the existing 28 GiB guard. The run log also reported 545 null placed-texture slots; this is a lead for a controlled missing-texture diagnostic, not proof that those slots cause the black screen.
+
+A previous session reported that only character silhouettes appeared in the scene. The exact build, run ID, and capture were not preserved, so this remains a historical user-reported observation and is not attributed to build #59 or treated as proof of a fully rendered 3D world.
 
 An earlier hardware run (#39) rendered the 2D loading artwork and reached the “VICE CITY, TWO YEARS AGO” transition, but the frame-3395 capture still showed the title card or black output. That run measured 0.2–0.8 fps and substantial host preparation time. Loading art, submitted draws, a successful build, and a PNG do not prove that the 3D world rendered.
 
@@ -30,15 +34,16 @@ An earlier hardware run (#39) rendered the 2D loading artwork and reached the �
 |---|---|
 | GPU detection | RX Vega adapter; FL 12_0, SM 6.6 and wave64 reported |
 | Startup and loading art | Visible; full-color 2D artwork renders |
-| Gameplay | Latest visible run turned black after loading art and exited after D3D12 invalid-call/device-removal (`0x887A0001`) |
+| Gameplay process | Build #59 stayed responsive for 3 minutes at about 30 fps and 11 draws/frame |
+| Pipeline diagnostics | 1,573 graphics and 167 emulated-mesh pipelines created; 2 graphics PSOs refused with `E_INVALIDARG` |
 | Historical partial rendering | A prior session reported silhouettes only; build/run provenance is unavailable |
 | Visible 3D gameplay | **Not verified** |
-| Latest Windows build | #56 passed at `24c5f414`; no Vega 64 run of this build is recorded |
-| Current code change | Bind both fallback heaps before directly indexed root signatures; add native instruction text to translation refusals. Hardware effect is unverified |
-| Stability and memory | Latest run exited below the 28 GiB process-commit guard; keep the existing guard |
-| D3D12 validation | Enabled for this run; DRED produced no breadcrumbs. Earlier debug-layer initialization also failed with `0x887A002D` on another run |
+| Latest Windows build | #59 passed at `f63fbd5`; release tag `vega64-agility-59` |
+| Stability and memory | No crash or device removal in this run; peak process private memory was 23,934 MiB, below the unchanged 28 GiB guard |
+| Diagnostic limitations | The desktop capture API could not capture the game window. The run used `VICTORY_PRESENT_LAST_TARGET=1`, so it is a diagnostic configuration |
 
 Only call this fixed after a live Vega 64 run visibly renders the 3D world and remains stable. The RX 560 XT notes in `MASTER-CONTEXT.md` must not be presented as Vega 64 validation.
+
 ## Download a build
 
 Open [GitHub Actions](https://github.com/thetomika005/victory-polaris-vega64/actions/workflows/build-windows.yml), select the latest successful Windows build, and download the `victory-polaris-windows-x64` artifact. Extract the ZIP while preserving its folders. The diagnostic build uses the adjacent `D3D12` folder for the Agility SDK runtime and debug layer.
