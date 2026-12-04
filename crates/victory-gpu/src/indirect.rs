@@ -251,6 +251,11 @@ pub(crate) fn execute(
     (args, offset): (&ID3D12Resource, u64),
     counter: Option<(&ID3D12Resource, u64)>,
 ) {
+    // ExecuteIndirect is its own GPU command after the argument clamp and
+    // pipeline preparation. Keep it separate in the state tracker so a
+    // preceding UAV write cannot suppress the UAV -> INDIRECT_ARGUMENT
+    // transition required by D3D12.
+    list.begin_command();
     list.buffer_state(args, BUFFER_READ);
     if let Some((c, _)) = counter {
         list.buffer_state(c, BUFFER_READ);
