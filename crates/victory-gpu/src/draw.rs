@@ -375,7 +375,7 @@ unsafe impl Send for SinkPool {}
 
 /// Hard ceiling on root-view sinks per frame. The actual limit follows the
 /// configured arena size (`VICTORY_ROOT_VIEW_SINK_MB`), so the default still
-/// allows 64 1 MiB sinks while larger arenas can serve more missing views.
+/// allows 512 1 MiB sinks while larger arenas can serve more missing views.
 const MAX_SINKS: usize = 3072;
 const DEFAULT_SINK_MB: u64 = 512;
 /// Bytes per arena slot: the reach a root SRV/UAV needs (`sink_bytes`).
