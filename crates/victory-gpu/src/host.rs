@@ -125,13 +125,10 @@ unsafe impl Send for Host {}
 // SAFETY: as above.
 unsafe impl Sync for Host {}
 
-/// Bind a one-slot host heap of each kind where the title set none. A root
-/// signature with directly indexed heaps needs both a view and a sampler
-/// heap bound; a UI draw that sets no heaps otherwise samples null
-/// descriptors and shows a flat gradient (`VICTORY_FALLBACK_HEAPS=1`).
+/// Root signatures directly index both descriptor heaps, so lists must
+/// bind a heap of each kind even when the title has not set one.
 pub(crate) fn fallback_heaps() -> bool {
-    static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| matches!(std::env::var("VICTORY_FALLBACK_HEAPS").as_deref(), Ok("1")))
+    true
 }
 
 impl Host {
