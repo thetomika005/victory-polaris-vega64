@@ -1097,6 +1097,7 @@ impl HostPipeline {
                     num_rts = g.targets.NumRenderTargets,
                     topology = ?g.topology,
                     inputs = g.inputs.len(),
+                    state = %g.describe(),
                     "host pipeline refused (graphics)"
                 );
                 if shader_diag::on() {
