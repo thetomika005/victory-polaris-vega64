@@ -23,6 +23,8 @@ The values above come from the Vega 64 test machine and its GPU probe. System RA
 
 Build #41 completed successfully on GitHub for commit `6b14faf` and produced a Windows artifact. That commit disables blending on integer render targets in mixed MRT pipelines, where D3D12 rejects blending. It has not yet been tested in gameplay, so it is not evidence that the black screen is fixed.
 
+Follow-up commit `cddee094` raises the bounded root-view fallback arena from 64 MiB to 512 MiB (up to 512 one-MiB fallback views per frame). Local diagnostics showed the 64-slot pool exhausting and binding null root views during mesh emulation. This adds up to 448 MiB of host-side buffer capacity and has not yet been built or verified on the Vega 64.
+
 The last hardware run reached 0.2–0.8 fps, with 295–657 ms of GPU work and 604–2,517 ms of host preparation per frame. A bounded run was stopped at 28,711 MiB process commit. Another run ended with device removal (`0x887A0005`) at about 18 GiB. Keep the 28 GiB guard; system RAM does not add to GPU VRAM.
 
 | Area | Status |
