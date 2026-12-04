@@ -20,7 +20,7 @@ The repository also contains `MASTER-CONTEXT.md` notes for an RX 560 XT, Intel i
 
 ## Current status (updated 2026-12-04)
 
-**The 3D black screen remains unresolved; no complete 3D gameplay frame has been visually confirmed.** Windows build #52 passed on GitHub for commit `b0dac5d` (`Restore graphics state after depth copies`). A visible Vega 64 run of that artifact rendered the full-color loading artwork, then turned black at about 29 fps with 3 draws per frame. The process exited after D3D12 reported an invalid call/device removal (`0x887A0001`); the DRED report had no breadcrumbs. Private commit reached about 24.9 GiB, below the unchanged 28 GiB guard. The graphics-state rebind patch did not clear the black screen in this run.
+**The 3D black screen remains unresolved; no complete 3D gameplay frame has been visually confirmed.** The latest visible Vega 64 hardware run is still build #52 at commit `b0dac5d`: it rendered full-color loading artwork, then turned black at about 29 fps with 3 draws per frame. The process exited after D3D12 reported an invalid call/device removal (`0x887A0001`); the DRED report had no breadcrumbs. Private commit reached about 24.9 GiB, below the unchanged 28 GiB guard. Builds #55 and #56 add exact GFX10 instruction text to shader refusal diagnostics and always bind fallback view/sampler heaps before directly indexed root signatures. The Windows build #56 passed on GitHub, but it has not yet been run on the Vega 64, so these changes are not hardware-validated.
 
 A previous session reported that only character silhouettes appeared in the scene. The exact build, run ID, and capture were not preserved, so this is recorded as a historical user-reported observation and is not attributed to build #52 or treated as proof of a fully rendered 3D world.
 
@@ -33,8 +33,8 @@ An earlier hardware run (#39) rendered the 2D loading artwork and reached the â€
 | Gameplay | Latest visible run turned black after loading art and exited after D3D12 invalid-call/device-removal (`0x887A0001`) |
 | Historical partial rendering | A prior session reported silhouettes only; build/run provenance is unavailable |
 | Visible 3D gameplay | **Not verified** |
-| Latest Windows build | #52 passed at `b0dac5d`; the visible hardware run still failed to render 3D |
-| Current code hypothesis | Graphics heaps/root signature/PSO are restored after depth-copy compute work; build #52 did not resolve the symptom |
+| Latest Windows build | #56 passed at `24c5f414`; no Vega 64 run of this build is recorded |
+| Current code change | Bind both fallback heaps before directly indexed root signatures; add native instruction text to translation refusals. Hardware effect is unverified |
 | Stability and memory | Latest run exited below the 28 GiB process-commit guard; keep the existing guard |
 | D3D12 validation | Enabled for this run; DRED produced no breadcrumbs. Earlier debug-layer initialization also failed with `0x887A002D` on another run |
 
@@ -90,7 +90,7 @@ cargo build --release -p victory --features victory-gpu/diagnostics --locked
 cargo build --profile diag -p victory --features diagnostics,victory-gpu/diagnostics --locked
 ```
 
-The GitHub Actions workflow packages the app-local DirectX Agility SDK runtime with the Windows executables. Windows build #52 passed on `b0dac5d`; its visible hardware run still showed the black-screen failure. A successful Actions build is not gameplay validation.
+The GitHub Actions workflow packages the app-local DirectX Agility SDK runtime with the Windows executables. Windows build #56 passed on `24c5f414`. The separate CI check failed: Clippy reported 23 denied warnings in other modules, and the repository policy test rejected `apps/victory/victory-agility.def`. The current build has not been run on the Vega 64; a successful Actions build is not gameplay validation.
 
 ## Related reference
 
