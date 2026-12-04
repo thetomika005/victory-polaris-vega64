@@ -1605,6 +1605,11 @@ impl State {
         };
         let fallback = crate::host::fallback_heaps();
         if (fallback && !self.host_heaps_set) || self.host_heaps != want {
+            let memory_view_heap = if memory_heap {
+                crate::memory::heap().map(|h| h.heap.clone())
+            } else {
+                None
+            };
             let mut view_heap: Option<ID3D12DescriptorHeap> = None;
             let mut sampler_heap: Option<ID3D12DescriptorHeap> = None;
             for &h in &self.heaps {
@@ -1620,7 +1625,10 @@ impl State {
                     }
                 }
             }
-            if fallback && view_heap.is_none() {
+            // The memory heap is itself a CBV/SRV/UAV heap. Do not bind
+            // the fallback view heap alongside it: D3D12 allows at most one
+            // shader-visible heap of each type in SetDescriptorHeaps.
+            if fallback && view_heap.is_none() && memory_view_heap.is_none() {
                 view_heap = crate::host::host().and_then(|h| h.fallback_view_heap().cloned());
             }
             if fallback && sampler_heap.is_none() {
@@ -1635,9 +1643,9 @@ impl State {
                 list.keep(&h);
                 heaps.push(Some(h));
             }
-            if memory_heap && let Some(h) = crate::memory::heap() {
-                list.keep(&h.heap);
-                heaps.insert(0, Some(h.heap.clone()));
+            if let Some(h) = memory_view_heap {
+                list.keep(&h);
+                heaps.insert(0, Some(h));
             }
             if !heaps.is_empty() {
                 // SAFETY: an open list and shader-visible heaps.
