@@ -1782,6 +1782,15 @@ impl<'a> Lower<'a> {
         if index > 1 {
             return Val::Missing("pull-model barycentrics");
         }
+        // Diagnostic A/B for adapters whose D3D12 driver rejects
+        // SV_Barycentrics. It keeps PSOs creatable, with zero weights, so a
+        // hardware run can isolate pipeline refusal from later shading.
+        static ZERO: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        if *ZERO.get_or_init(|| {
+            std::env::var("VICTORY_BARYCENTRIC_ZERO_FALLBACK").is_ok_and(|v| v == "1")
+        }) {
+            return Val::I32(self.s.m.i32(0));
+        }
         let bary = |e: &SigElement| e.kind == 28;
         let id = match self
             .s

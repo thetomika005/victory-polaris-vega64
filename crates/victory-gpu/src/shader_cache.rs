@@ -72,19 +72,44 @@ fn build() -> &'static [u8; 32] {
         if !guarded {
             tracing::warn!("VICTORY_GUARDED_DESCRIPTORS=0: descriptors read by all reaching lanes");
         }
-        key(victory_shader::SOURCE_HASH, ENCODING, limit, join_fix, guarded)
+        let zero_barycentric = std::env::var("VICTORY_BARYCENTRIC_ZERO_FALLBACK")
+            .is_ok_and(|v| v == "1");
+        if zero_barycentric {
+            tracing::warn!(
+                "VICTORY_BARYCENTRIC_ZERO_FALLBACK=1: barycentric weights are zero for the A/B run"
+            );
+        }
+        key(
+            victory_shader::SOURCE_HASH,
+            ENCODING,
+            limit,
+            join_fix,
+            guarded,
+            zero_barycentric,
+        )
     })
 }
 
 /// This file, whose `encode` and `decode` define the entries.
 const ENCODING: &[u8] = include_bytes!("shader_cache.rs");
 
-fn key(translator: &str, encoding: &[u8], limit: u32, join_fix: bool, guarded: bool) -> [u8; 32] {
+fn key(
+    translator: &str,
+    encoding: &[u8],
+    limit: u32,
+    join_fix: bool,
+    guarded: bool,
+    zero_barycentric: bool,
+) -> [u8; 32] {
     let mut h = blake3::Hasher::new();
     h.update(translator.as_bytes());
     h.update(blake3::hash(encoding).as_bytes());
     h.update(&limit.to_le_bytes());
-    h.update(&[u8::from(join_fix), u8::from(guarded)]);
+    h.update(&[
+        u8::from(join_fix),
+        u8::from(guarded),
+        u8::from(zero_barycentric),
+    ]);
     *h.finalize().as_bytes()
 }
 
@@ -678,13 +703,17 @@ mod tests {
     /// so no entry written before it is read.
     #[test]
     fn the_key_covers_translator_encoding_and_settings() {
-        let k = key("0123456789abcdef", b"encoding", 1 << 20, true, true);
-        assert_eq!(k, key("0123456789abcdef", b"encoding", 1 << 20, true, true));
-        assert_ne!(k, key("0123456789abcdee", b"encoding", 1 << 20, true, true));
-        assert_ne!(k, key("0123456789abcdef", b"encoding.", 1 << 20, true, true));
-        assert_ne!(k, key("0123456789abcdef", b"encoding", 1 << 19, true, true));
-        assert_ne!(k, key("0123456789abcdef", b"encoding", 1 << 20, false, true));
-        assert_ne!(k, key("0123456789abcdef", b"encoding", 1 << 20, true, false));
+        let k = key("0123456789abcdef", b"encoding", 1 << 20, true, true, false);
+        assert_eq!(k, key("0123456789abcdef", b"encoding", 1 << 20, true, true, false));
+        assert_ne!(k, key("0123456789abcdee", b"encoding", 1 << 20, true, true, false));
+        assert_ne!(k, key("0123456789abcdef", b"encoding.", 1 << 20, true, true, false));
+        assert_ne!(k, key("0123456789abcdef", b"encoding", 1 << 19, true, true, false));
+        assert_ne!(k, key("0123456789abcdef", b"encoding", 1 << 20, false, true, false));
+        assert_ne!(k, key("0123456789abcdef", b"encoding", 1 << 20, true, false, false));
+        assert_ne!(
+            k,
+            key("0123456789abcdef", b"encoding", 1 << 20, true, true, true)
+        );
         assert_eq!(
             *build(),
             key(
@@ -692,7 +721,8 @@ mod tests {
                 ENCODING,
                 victory_shader::emit::loop_limit(),
                 victory_shader::emit::join_fix_enabled(),
-                victory_shader::resource::guarded_descriptors()
+                victory_shader::resource::guarded_descriptors(),
+                std::env::var("VICTORY_BARYCENTRIC_ZERO_FALLBACK").is_ok_and(|v| v == "1")
             )
         );
         // The encoding part is this file as built.
