@@ -182,21 +182,70 @@ pub(crate) fn sync_heaps() {
         };
         let step = u64::from(step);
         for (from, to) in written.take(start as usize, usize::MAX) {
-            // By page: one with nothing mapped (the title unmaps heap pages
-            // too) holds no records.
-            let page_size = crate::watch::PAGE;
-            for page in (from & !(page_size - 1)..to).step_by(page_size) {
-                let (page, end) = (page.max(from), (page + page_size).min(to));
-                if !crate::host::read_into(page as *const u8, &mut [0u8; 4]) {
+            // Mirror each touched record exactly once. A descriptor can straddle
+            // a write-watch page when the placed heap start is not record-aligned
+            // to the page; validate that whole record before dereferencing it.
+            for (part_from, part_to) in
+                sync_record_parts(vec![(from, to)], start as usize, step, heap.desc.count)
+            {
+                let page = crate::watch::PAGE;
+                let crosses_page = part_from / page != (part_to - 1) / page;
+                let readable = if crosses_page {
+                    let mut record = [0u8; 32];
+                    crate::host::read_into(
+                        part_from as *const u8,
+                        &mut record[..part_to - part_from],
+                    )
+                } else {
+                    crate::host::read_into(part_from as *const u8, &mut [0u8; 4])
+                };
+                if !readable {
                     continue;
                 }
-                let (first, last) = ((page as u64 - start) / step, (end as u64 - start).div_ceil(step));
-                for index in first..last.min(u64::from(heap.desc.count)) {
+                let first = (part_from as u64 - start) / step;
+                let last = (part_to as u64 - start) / step;
+                for index in first..last {
                     host.mirror(index as u32, start + index * step, false);
                 }
             }
         }
     }
+}
+
+/// Turn dirty byte ranges into runs of whole descriptor records. Records that
+/// cross a watch-page boundary are isolated so their complete span can be
+/// checked before mirroring. This ports the descriptor-boundary correction
+/// from bymsec/victory-rx580 (foxhound #504 via Darner 7a2c516).
+#[cfg(windows)]
+fn sync_record_parts(
+    mut taken: Vec<(usize, usize)>,
+    start: usize,
+    step: u64,
+    count: u32,
+) -> Vec<(usize, usize)> {
+    if !taken.is_sorted_by_key(|part| part.0) {
+        taken.sort_unstable();
+    }
+    let mut parts = Vec::new();
+    let mut next = 0u64;
+    for (from, to) in taken {
+        if from >= to || from < start {
+            continue;
+        }
+        let first = ((from - start) as u64 / step).max(next);
+        let last = ((to - start) as u64).div_ceil(step).min(u64::from(count));
+        let mut index = first.min(last);
+        while index < last {
+            let at = start + (index * step) as usize;
+            let page_left = crate::watch::PAGE - at % crate::watch::PAGE;
+            let records_before_boundary = (page_left as u64 / step).max(1);
+            let n = records_before_boundary.min(last - index);
+            parts.push((at, at + (n * step) as usize));
+            index += n;
+        }
+        next = next.max(last);
+    }
+    parts
 }
 
 /// Gives back dynamic slots of the host heap behind the title heap at
@@ -861,6 +910,40 @@ static FUNCTIONS: Table<24> = {
 mod tests {
     use super::*;
     use crate::object::{S_OK, slot};
+
+    #[cfg(windows)]
+    #[test]
+    fn dirty_descriptor_parts_cover_touched_records_once() {
+        let page = crate::watch::PAGE;
+        for step in [16usize, 32] {
+            for offset in [0usize, 1, 8, step - 1] {
+                let start = page - offset;
+                let count = page / step + 3;
+                let end = start + count * step;
+                let dirty = vec![
+                    (end - 1, end + 1),
+                    (start + 1, start + 2),
+                    (start + 5, start + 8),
+                    (2 * page - 1, 2 * page + 1),
+                ];
+                let expected: Vec<_> = (0..count)
+                    .filter(|i| {
+                        let i = *i;
+                        dirty
+                            .iter()
+                            .any(|&(a, b)| a < start + (i + 1) * step && start + i * step < b)
+                    })
+                    .collect();
+                let mut seen = Vec::new();
+                for (a, b) in sync_record_parts(dirty, start, step as u64, count as u32) {
+                    assert_eq!(((a - start) % step, (b - start) % step), (0, 0));
+                    assert!(a / page == (b - 1) / page || b - a == step);
+                    seen.extend((a - start) / step..(b - start) / step);
+                }
+                assert_eq!(seen, expected);
+            }
+        }
+    }
 
     /// What newer titles pass; tests use it throughout, so that reading the
     /// placement stays inside the value.
