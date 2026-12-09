@@ -62,6 +62,25 @@ From PowerShell in the extracted artifact folder:
 
 Check that the adapter is Radeon RX Vega, shader model 6.6 is available, and the minimum wave size is 64.
 
+## Vega 64 mesh-barrier A/B experiment
+
+The experimental branch `vega64/first-pass-gpu-audit` tests the emulated-mesh
+submission path with the extra device-wide UAV barrier disabled by default.
+The output buffer still receives its resource-specific UAV-to-SRV transition.
+This is a performance experiment, not a confirmed improvement; a driver may
+need the wider barrier for correctness.
+
+To compare the two paths, use the same scene and build:
+
+- **A — transition only:** leave `VICTORY_MESH_UAV_BARRIER` unset.
+- **B — compatibility barrier:** set `$env:VICTORY_MESH_UAV_BARRIER = '1'`
+  before launching.
+
+Compare stable frame-time averages, not a single FPS reading. If B produces
+rendering corruption or A does not render correctly, stop the test and restore
+the compatibility path. This switch applies only to binaries built from this
+repository branch; it does not change Simo's Old Wolf / RX580 executable.
+
 ## Run the game with diagnostics
 
 Use your own game files. This project does not include the game or its assets.

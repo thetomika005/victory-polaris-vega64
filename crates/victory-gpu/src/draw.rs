@@ -220,13 +220,13 @@ fn mesh_draw_budget() -> u64 {
 }
 
 /// Extra whole-device UAV flush between the emulated mesh compute shader and
-/// the unpack VS/draw (`VICTORY_MESH_UAV_BARRIER`, on by default). The scratch
-/// buffer's UAV-to-SRV transition already orders that one resource; some
-/// RDNA1 hosts still needed a wide barrier here. `0` restores the
-/// transition-only path.
+/// the unpack VS/draw (`VICTORY_MESH_UAV_BARRIER`, opt-in). The scratch
+/// buffer's UAV-to-SRV transition already orders that resource. This
+/// Vega 64-focused fork defaults to the resource transition only; the wider
+/// barrier remains available as a compatibility switch for drivers that need it.
 fn mesh_uav_barrier() -> bool {
     static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ENABLED.get_or_init(|| crate::switch::on_by_default("VICTORY_MESH_UAV_BARRIER"))
+    *ENABLED.get_or_init(|| crate::switch::on("VICTORY_MESH_UAV_BARRIER"))
 }
 
 /// Whether a sampler table read at computed indices is made whole
