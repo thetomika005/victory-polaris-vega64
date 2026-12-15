@@ -50,9 +50,11 @@ Only call this fixed after a live Vega 64 run visibly renders the 3D world and r
 
 ## 2026-12-15 portable heap A/B
 
-The Yotikz AMD change was tested in GitHub build commit `6359d769`: the shader-visible view limit changed from 2,097,152 to 1,000,000. The Vega 64 run still did not reach confirmed 3D gameplay and ended with D3D12 device removal `0x887A0006`. DRED stopped at compute shader `5552dac6a2b7a1fd`; UAV slots 9 and 10 were null. This points to missing host UAV descriptors, not proof that the view-heap limit caused the failure.
+The Yotikz AMD change was tested in GitHub build commit `6359d769`: the shader-visible view limit changed from 2,097,152 to 1,000,000. The Vega 64 run did not reach 3D gameplay and ended with D3D12 device removal `0x887A0006`. DRED stopped at compute shader `5552dac6a2b7a1fd`; heap indices 9 and 10 decoded as a null UAV buffer and a zero-size null CBV. The log does not show a missing host copy: the title descriptors themselves have no backing resource.
 
-The baseline GitHub build #66 (2,097,152 views) also captured only loading artwork at frame 2,048; I stopped it after private memory reached 28.2 GiB. Neither run confirms rendering or a fix. Keep the existing memory guard. Next, trace why that compute pipeline receives null UAV descriptors; RX580 mesh-as-vertex remains untested on Vega 64.
+A one-variable check with `VICTORY_ROOT_VIEW_FALLBACK=0` and `VICTORY_PIPELINE_BUDGET_MS=8000` still produced repeated black frames (frame 2,714), then the same compute shader hung the device. I stopped at 26.2 GiB private memory. This makes root-view fallback an unlikely cause; descriptor indexing or that shader's handling of null title views remain unverified. No 3D gameplay frame was confirmed.
+
+The baseline GitHub build #66 (2,097,152 views) also captured only loading artwork at frame 2,048; I stopped it at 28.2 GiB. Neither heap configuration renders confirmed gameplay. Keep the memory guard. Next, trace why compute shader `5552dac6a2b7a1fd` indexes those null title views; RX580 mesh-as-vertex remains untested on Vega 64.
 
 ## Download a build
 
