@@ -18,7 +18,7 @@ This fork is experimental. It is not a ready-to-play release, and the current Ve
 The values above come from the Vega 64 test machine and its GPU probe. System RAM does not increase the card’s 8 GB of video memory.
 The repository also contains `MASTER-CONTEXT.md` notes for an RX 560 XT, Intel i3-12100F, and 16 GB system. Those observations belong to a different machine/repository lineage and are not Vega 64 test evidence; use them only when their hardware and revision are explicitly identified.
 
-## Current status (updated 2026-12-04)
+## Current status (updated 2026-12-15)
 
 **The 3D black screen remains unresolved; no gameplay frame has been confirmed.** Two runs used Windows GitHub Actions build #59 on the Vega 64:
 
@@ -47,6 +47,12 @@ Earlier Vega 64 runs also reached loading artwork and the “VICE CITY, TWO YEAR
 The next investigation should trace the logged raw/structured SRV mismatches from translated shader resource expectations to the matching host descriptor slots. Treat them as leads, not as a proven black-screen cause. Do not increase memory budgets or change several variables in one experiment.
 
 Only call this fixed after a live Vega 64 run visibly renders the 3D world and remains stable. The RX 560 XT notes in `MASTER-CONTEXT.md` must not be presented as Vega 64 validation.
+
+## 2026-12-15 portable heap A/B
+
+The Yotikz AMD change was tested in GitHub build commit `6359d769`: the shader-visible view limit changed from 2,097,152 to 1,000,000. The Vega 64 run still did not reach confirmed 3D gameplay and ended with D3D12 device removal `0x887A0006`. DRED stopped at compute shader `5552dac6a2b7a1fd`; UAV slots 9 and 10 were null. This points to missing host UAV descriptors, not proof that the view-heap limit caused the failure.
+
+The baseline GitHub build #66 (2,097,152 views) also captured only loading artwork at frame 2,048; I stopped it after private memory reached 28.2 GiB. Neither run confirms rendering or a fix. Keep the existing memory guard. Next, trace why that compute pipeline receives null UAV descriptors; RX580 mesh-as-vertex remains untested on Vega 64.
 
 ## Download a build
 
